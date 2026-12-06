@@ -8,10 +8,12 @@
           <strong>{{label}}</strong>
           {{#if note}}<span class="dhv-note">{{note}}</span>{{/if}}
           {{#if isActive}}<span class="dhv-badge">{{localize "DHV.Active"}}</span>{{/if}}
+          {{#if hasParent}}{{#unless inherits}}<span class="dhv-badge dhv-independent">{{localize "DHV.Independent"}}</span>{{/unless}}{{/if}}
         </div>
         <div class="dhv-meta">
           <span>{{name}}</span>
           {{#if (ne ap null)}}<span>{{ap}} {{localize "DHV.ApShort"}}</span>{{/if}}
+          {{#if hasFree}}<span class="{{#if overdrawn}}dhv-overdrawn{{/if}}" {{#if overdrawn}}data-tooltip="DHV.OverdrawnHint"{{/if}}>{{localize "DHV.ApFree"}} {{free}}</span>{{/if}}
           {{#if parentLabel}}<span>{{localize "DHV.BasedOn"}} {{parentLabel}}</span>{{/if}}
           {{#if created}}<span>{{created}}</span>{{/if}}
         </div>
@@ -21,6 +23,7 @@
         {{#if @root.canCreate}}
         <button type="button" data-action="create" data-version-id="{{id}}" data-tooltip="DHV.CreateFrom"><i class="fa-solid fa-code-branch"></i></button>
         <button type="button" data-action="edit" data-version-id="{{id}}" data-tooltip="DHV.Edit"><i class="fa-solid fa-pen"></i></button>
+        {{#if hasParent}}<button type="button" data-action="inherit" data-version-id="{{id}}" data-tooltip="{{#if inherits}}DHV.InheritOn{{else}}DHV.InheritOff{{/if}}"><i class="fa-solid {{#if inherits}}fa-link{{else}}fa-link-slash{{/if}}"></i></button>{{/if}}
         {{/if}}
         {{#if @root.canExtract}}<button type="button" data-action="extract" data-version-id="{{id}}" data-tooltip="DHV.Extract"><i class="fa-solid fa-user-plus"></i></button>{{/if}}
         {{#if canDelete}}<button type="button" data-action="delete" data-version-id="{{id}}" data-tooltip="DHV.Delete"><i class="fa-solid fa-trash"></i></button>{{/if}}
@@ -33,6 +36,12 @@
   <button type="button" class="dhv-new" data-action="create" data-version-id="{{activeId}}">
     <i class="fa-solid fa-plus"></i> {{localize "DHV.NewVersion"}}
   </button>
+
+  {{#if canPropagate}}
+  <button type="button" class="dhv-propagate" data-action="propagate" data-tooltip="DHV.PropagateHint">
+    <i class="fa-solid fa-diagram-successor"></i> {{localize "DHV.PropagateNow"}}
+  </button>
+  {{/if}}
 
   <fieldset class="dhv-sync">
     <legend>{{localize "DHV.SyncTitle"}}</legend>

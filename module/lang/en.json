@@ -48,10 +48,31 @@
     "RoleTrusted": "Trusted player",
     "RoleAssistant": "Assistant GM",
     "RoleGM": "Game master",
+    "ApFree": "free:",
+    "OverdrawnHint": "More AP spent than available – earlier versions used up AP afterwards.",
+    "Independent": "Independent",
+    "InheritOn": "Inherits advances from its base (click to turn off)",
+    "InheritOff": "Independent of its base (click to turn on)",
+    "FieldInherit": "Inherit advances from base",
+    "FieldInheritHint": "Later advances in the base and its predecessors are carried over into this version automatically.",
+    "PropagateNow": "Pass on advances now",
+    "PropagateHint": "Passes the active version's advances on to all inheriting successors. Happens automatically when switching versions.",
+    "Propagated": "Advances passed on to {count} version(s).",
+    "PropagateNothing": "No new advances to pass on.",
+    "PropagateDuplicate": "Already present and therefore not added again: {list}. The AP were paid twice in the later version – please correct manually.",
     "Settings": {
-      "roleCreate": { "Name": "Create and edit versions", "Hint": "Minimum role to create, rename and extract versions and to couple master data. Ownership of the actor is always required." },
-      "roleSwitch": { "Name": "Switch version", "Hint": "Minimum role to switch between existing versions." },
-      "roleDelete": { "Name": "Delete versions", "Hint": "Minimum role to delete versions." },
+      "roleCreate": {
+        "Name": "Create and edit versions",
+        "Hint": "Minimum role to create, rename and extract versions and to couple master data. Ownership of the actor is always required."
+      },
+      "roleSwitch": {
+        "Name": "Switch version",
+        "Hint": "Minimum role to switch between existing versions."
+      },
+      "roleDelete": {
+        "Name": "Delete versions",
+        "Hint": "Minimum role to delete versions."
+      },
       "tokenUpdate": {
         "Name": "Placed tokens on switch",
         "Hint": "What happens to already placed, linked tokens when the version is switched.",

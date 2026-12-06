@@ -44,7 +44,9 @@ Hooks.once("init", () => {
     editVersion: V.editVersion,
     deleteVersion: V.deleteVersion,
     extractVersion: V.extractVersion,
-    updatePlacedTokens: V.updatePlacedTokens
+    updatePlacedTokens: V.updatePlacedTokens,
+    propagate: V.propagate,
+    setInherit: V.setInherit
   };
 });
 

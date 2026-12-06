@@ -130,3 +130,17 @@ body.dsa5-immersive .dhv-manager .window-content label,
 body.dsa5-immersive .dhv-manager .window-content .hint {
   color: #191813;
 }
+
+.dhv-manager .dhv-overdrawn {
+  color: #c62828;
+  font-weight: bold;
+  opacity: 1;
+}
+
+body.dsa5-immersive .dhv-manager .window-content .dhv-overdrawn {
+  color: #a31515;
+}
+
+.dhv-manager .dhv-badge.dhv-independent {
+  background: #6b6b6b;
+}

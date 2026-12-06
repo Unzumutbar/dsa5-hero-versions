@@ -48,10 +48,31 @@
     "RoleTrusted": "Vertrauenswürdiger Spieler",
     "RoleAssistant": "Assistenz-Spielleiter",
     "RoleGM": "Spielleiter",
+    "ApFree": "frei:",
+    "OverdrawnHint": "Mehr AP ausgegeben als vorhanden – frühere Versionen haben nachträglich AP verbraucht.",
+    "Independent": "Unabhängig",
+    "InheritOn": "Erbt Steigerungen der Basis (klicken zum Abschalten)",
+    "InheritOff": "Unabhängig von der Basis (klicken zum Einschalten)",
+    "FieldInherit": "Steigerungen der Basis erben",
+    "FieldInheritHint": "Spätere Steigerungen in der Basis und deren Vorgängern werden automatisch in diese Version übernommen.",
+    "PropagateNow": "Steigerungen jetzt weitergeben",
+    "PropagateHint": "Gibt die Steigerungen der aktiven Version an alle erbenden Nachfolger weiter. Geschieht beim Versionswechsel automatisch.",
+    "Propagated": "Steigerungen an {count} Version(en) weitergegeben.",
+    "PropagateNothing": "Keine neuen Steigerungen zum Weitergeben.",
+    "PropagateDuplicate": "Schon vorhanden und daher nicht erneut hinzugefügt: {list}. Die AP dafür wurden in der späteren Version doppelt gezahlt – bitte von Hand korrigieren.",
     "Settings": {
-      "roleCreate": { "Name": "Versionen anlegen und bearbeiten", "Hint": "Mindestrolle, um Versionen anzulegen, umzubenennen, herauszuziehen und Stammdaten zu koppeln. Besitzrecht am Actor ist immer nötig." },
-      "roleSwitch": { "Name": "Version wechseln", "Hint": "Mindestrolle, um zwischen vorhandenen Versionen umzuschalten." },
-      "roleDelete": { "Name": "Versionen löschen", "Hint": "Mindestrolle, um Versionen zu löschen." },
+      "roleCreate": {
+        "Name": "Versionen anlegen und bearbeiten",
+        "Hint": "Mindestrolle, um Versionen anzulegen, umzubenennen, herauszuziehen und Stammdaten zu koppeln. Besitzrecht am Actor ist immer nötig."
+      },
+      "roleSwitch": {
+        "Name": "Version wechseln",
+        "Hint": "Mindestrolle, um zwischen vorhandenen Versionen umzuschalten."
+      },
+      "roleDelete": {
+        "Name": "Versionen löschen",
+        "Hint": "Mindestrolle, um Versionen zu löschen."
+      },
       "tokenUpdate": {
         "Name": "Platzierte Tokens beim Wechsel",
         "Hint": "Was mit bereits platzierten, verknüpften Tokens passiert, wenn die Version gewechselt wird.",

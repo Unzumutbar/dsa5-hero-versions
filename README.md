@@ -24,8 +24,8 @@ eingefroren, bis man zu ihnen wechselt.
 
 - **Verwaltung öffnen**: Knopf mit Uhr-Symbol in der Titelleiste des Heldenbogens. Er zeigt die aktive Version an,
   sobald es mehr als eine gibt.
-- **Neue Version**: Bezeichnung, Zeitabstand, **Basis** (jede vorhandene Version), optional zusätzliche AP und
-  „Sofort aktivieren“. Die neue Version startet als vollständige Kopie der Basis.
+- **Neue Version**: Bezeichnung, Zeitabstand, **Basis** (jede vorhandene Version), optional zusätzliche AP, ob sie
+  Steigerungen der Basis erbt, und „Sofort aktivieren“. Die neue Version startet als vollständige Kopie der Basis.
 - **Wechseln**: Der aktuelle Stand wird gesichert und die Zielversion eingespielt. Stehen verknüpfte Tokens des
   Actors auf Szenen, fragt das Modul, ob sie Bild, Name und Größe übernehmen sollen.
 - **Stammbaum**: Die Liste ist nach Abstammung eingerückt und nennt Basis, AP und Anlagedatum jeder Version.
@@ -34,6 +34,37 @@ eingefroren, bis man zu ihnen wechselt.
 - **Geteilte Stammdaten** (pro Actor): Notizen & Biografie sowie Herkunftsangaben (Spezies, Kultur, Geburtsort,
   Familie, Haar- und Augenfarbe …) können über alle Versionen gleich gehalten werden. Besitzrechte gelten immer für
   alle Versionen, weil es ein einziger Actor bleibt.
+
+## Steigerungen vererben
+
+Jede Version kennt ihre Basis. Steigerungen wandern von einer Version automatisch in alle Versionen, die von ihr
+abgeleitet sind, also von „Original“ nach „+1 Jahr“, von dort nach „+2 Jahre“ und so weiter. Der Spielleiter kann
+dadurch alle Versionen samt AP-Zuschlag vorab anlegen, und die Spieler steigern sie in beliebiger Reihenfolge.
+
+- **Was wandert**: Eigenschaften, Zukäufe von LeP, AsP und KaP, Talente, Kampftechniken, Zauber, Liturgien,
+  Sonderfertigkeiten, Vor- und Nachteile, Gesamt-AP und ausgegebene AP. Neue Sonderfertigkeiten, Vor- und Nachteile
+  kommen in den späteren Versionen dazu, entfernte fallen dort ebenfalls weg.
+- **Was nicht wandert**: Ausrüstung, Geld, aktuelle LeP/AsP/KaP, Zustände, Name, Porträt und Token.
+- **Aufaddieren**: Steigert jemand in „+2 Jahre“ Schwerter von 8 auf 12 und danach in „+1 Jahr“ von 8 auf 10, steht
+  in „+2 Jahre“ anschließend 14. Die zwei zusätzlichen Punkte kosten dort mehr als in „+1 Jahr“; die Differenz wird
+  nach den DSA5-Steigerungskosten nachberechnet. Senkungen wandern genauso und geben AP frei.
+- **Freie AP**: Die Verwaltung zeigt die freien AP jeder Version. Verbraucht eine frühere Version nachträglich AP,
+  die später schon verplant waren, erscheint der Wert dort in Rot.
+- **Zeitpunkt**: Automatisch beim Versionswechsel und beim Anlegen einer Version, außerdem über „Steigerungen jetzt
+  weitergeben“.
+- **Abschalten**: Das Ketten-Symbol in der Zeile einer Version koppelt sie von ihrer Basis ab. Sie und ihre eigenen
+  Nachfolger erhalten dann keine Änderungen der Vorgänger mehr; untereinander vererben sie weiter. Wird die Vererbung
+  später wieder eingeschaltet, werden die in der Zwischenzeit verpassten Änderungen nicht nachgeholt.
+
+Grenzen:
+
+- Kauft jemand dieselbe Sonderfertigkeit erst in einer späteren und danach in einer früheren Version, wird sie nicht
+  verdoppelt. Das Modul meldet den Fall; die doppelt gezahlten AP müssen von Hand korrigiert werden.
+- Die AP-Nachberechnung gilt für Werte mit Steigerungsfaktor (Eigenschaften, Punkte-Zukäufe, Talente, Kampftechniken,
+  Zauber, Liturgien). Bei Stufen von Sonderfertigkeiten, Vor- und Nachteilen wird der in der früheren Version
+  gezahlte Betrag übernommen.
+- Erkannt werden Änderungen am Heldenbogen der aktiven Version. Versionen, die vor 0.2.0 angelegt wurden, vererben
+  ab dem ersten Wechsel nach dem Update.
 
 Das Modul steht für Helden, NSCs und Kreaturen der Welt zur Verfügung, nicht für Actors in Kompendien.
 
@@ -67,6 +98,8 @@ api.open(actor);                                   // Verwaltung öffnen
 const id = await api.createVersion(actor, {label: "+5 Jahre", note: "5 Jahre später", apBonus: 500});
 await api.switchVersion(actor, id, {updateTokens: true});
 api.getTree(actor);                                // Versionen in Stammbaum-Reihenfolge
+await api.propagate(actor);                        // Steigerungen der aktiven Version weitergeben
+await api.setInherit(actor, id, false);            // Version von ihrer Basis abkoppeln
 ```
 
 Weitere Funktionen: `getState`, `editVersion`, `deleteVersion`, `extractVersion`, `updatePlacedTokens`.
@@ -76,7 +109,7 @@ Weitere Funktionen: `getState`, `editVersion`, `deleteVersion`, `extractVersion`
 Das Modul ist reines JavaScript ohne Build-Schritt; die Moduldateien liegen in `module/`.
 
 ```
-npm run check          # Syntax, JSON und Übersetzungsschlüssel prüfen
+npm run check          # Syntax, JSON, Übersetzungsschlüssel und Tests der Vererbungslogik
 npm run link:foundry   # module/ in den Foundry-Modulordner verknüpfen
 ```
 

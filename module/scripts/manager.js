@@ -25,7 +25,9 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
       edit: VersionManager.#onEdit,
       delete: VersionManager.#onDelete,
       extract: VersionManager.#onExtract,
-      sync: VersionManager.#onSync
+      sync: VersionManager.#onSync,
+      inherit: VersionManager.#onInherit,
+      propagate: VersionManager.#onPropagate
     }
   };
 
@@ -67,11 +69,16 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
         ...info,
         parentLabel: parent?.label ?? null,
         created: version.createdAt ? new Date(version.createdAt).toLocaleDateString(game.i18n.lang) : null,
+        hasFree: info.free !== null,
+        overdrawn: info.free !== null && info.free < 0,
+        hasParent: !!parent,
+        inherits: !!parent && version.inherit !== false,
         canSwitch: canSwitch && !isActive,
         canDelete: canDelete && !isActive
       };
     });
-    return { rows, sync: state.sync, canCreate, canExtract: canCreate && game.user.can("ACTOR_CREATE"), activeId: state.activeId };
+    const hasHeirs = rows.some((row) => row.inherits);
+    return { rows, sync: state.sync, canCreate, canPropagate: canSwitch && hasHeirs, canExtract: canCreate && game.user.can("ACTOR_CREATE"), activeId: state.activeId };
   }
 
   _onFirstRender(context, options) {
@@ -98,6 +105,7 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
       <div class="form-group"><label>${t("FieldNote")}</label><div class="form-fields"><input type="text" name="note" placeholder="${t("FieldNoteHint")}"></div></div>
       <div class="form-group"><label>${t("FieldBase")}</label><div class="form-fields"><select name="baseId">${options}</select></div><p class="hint">${t("FieldBaseHint")}</p></div>
       <div class="form-group"><label>${t("FieldAp")}</label><div class="form-fields"><input type="number" name="apBonus" value="0" step="1"></div><p class="hint">${t("FieldApHint")}</p></div>
+      <div class="form-group"><label>${t("FieldInherit")}</label><div class="form-fields"><input type="checkbox" name="inherit" checked></div><p class="hint">${t("FieldInheritHint")}</p></div>
       <div class="form-group"><label>${t("FieldActivate")}</label><div class="form-fields"><input type="checkbox" name="activate"></div></div>`;
     const data = await DialogV2.prompt({
       window: { title: t("CreateTitle", { name: actor.name }), icon: "fa-solid fa-plus" },
@@ -185,6 +193,18 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onExtract(event, target) {
     const created = await V.extractVersion(this.actor, target.dataset.versionId);
     created?.sheet?.render({ force: true });
+  }
+
+  static async #onInherit(event, target) {
+    const version = V.getState(this.actor).versions[target.dataset.versionId];
+    if (!version) return;
+    await V.setInherit(this.actor, version.id, version.inherit === false);
+    this.render();
+  }
+
+  static async #onPropagate() {
+    await V.propagate(this.actor);
+    this.render();
   }
 
   static async #onSync(event, target) {

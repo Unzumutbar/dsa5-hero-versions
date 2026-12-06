@@ -1,11 +1,12 @@
 {
   "name": "dsa5-hero-versions",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Mehrere Versionen eines Heldenbogens in einem Actor für das Foundry-VTT-System DSA5.",
   "scripts": {
-    "check": "node scripts/check.mjs",
+    "check": "node scripts/check.mjs && node --test tests/inherit.test.mjs",
+    "test": "node --test tests/inherit.test.mjs",
     "link:foundry": "node scripts/link-foundry.mjs"
   },
   "engines": {

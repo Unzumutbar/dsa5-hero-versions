@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 – 2026-12-06
+
+- **Steigerungen vererben**: Was in einer Version gesteigert wird, wandert automatisch in alle davon abgeleiteten
+  Versionen: Eigenschaften, LeP-/AsP-/KaP-Zukäufe, Talente, Kampftechniken, Zauber und Liturgien, Sonderfertigkeiten,
+  Vor- und Nachteile sowie Gesamt- und ausgegebene AP. Die Versionen lassen sich dadurch in beliebiger Reihenfolge
+  bearbeiten.
+- **Aufaddieren mit AP-Nachberechnung**: Änderungen werden auf den Stand der späteren Version aufaddiert. Kostet
+  dieselbe Steigerung dort mehr, weil der Wert schon höher ist, wird die Differenz nach den DSA5-Steigerungskosten
+  nachberechnet. Senkungen und weggefallene Sonderfertigkeiten, Vor- und Nachteile wandern ebenfalls.
+- **Freie AP je Version**: Die Verwaltung zeigt die freien AP jeder Version, überzogene Konten in Rot.
+- **Abschaltbar**: Jede Version kann von ihrer Basis abgekoppelt werden und bleibt dann unabhängig.
+- **Knopf „Steigerungen jetzt weitergeben“** für die aktive Version; beim Versionswechsel und beim Anlegen einer
+  Version geschieht das automatisch.
+
 ## 0.1.0 – 2026-12-06
 
 Erste Version.

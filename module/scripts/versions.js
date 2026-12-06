@@ -1,6 +1,9 @@
+import { applyDelta, diffState, inheritors, trackState } from "./inherit.js";
+
 export const MODULE_ID = "dsa5-hero-versions";
 
 const AP_PATH = "details.experience.total";
+const AP_SPENT_PATH = "details.experience.spent";
 
 /** Felder unter system.details, die als "Stammdaten" über alle Versionen geteilt werden können. */
 const SYNC_FIELDS = {
@@ -90,7 +93,9 @@ export function describeVersion(actor, version, isActive) {
     ? { name: actor.name, img: actor.img, system: actor.system, token: actor.prototypeToken?.texture?.src }
     : { name: version.snapshot.name, img: version.snapshot.img, system: version.snapshot.system, token: version.snapshot.prototypeToken?.texture?.src };
   const ap = foundry.utils.getProperty(src.system ?? {}, AP_PATH);
-  return { name: src.name, img: src.img, tokenImg: src.token, ap: Number.isFinite(ap) ? ap : null };
+  const spent = foundry.utils.getProperty(src.system ?? {}, AP_SPENT_PATH);
+  const hasAp = Number.isFinite(ap);
+  return { name: src.name, img: src.img, tokenImg: src.token, ap: hasAp ? ap : null, free: hasAp && Number.isFinite(spent) ? ap - spent : null };
 }
 
 /* -------------------------------------------- */
@@ -136,6 +141,81 @@ async function withLock(actor, fn) {
   }
 }
 
+/* -------------------------------------------- */
+/*  Vererbung von Steigerungen                  */
+/* -------------------------------------------- */
+
+/**
+ * Gibt die Steigerungen der aktiven Version, die seit dem letzten Weitergeben dazugekommen sind,
+ * an alle erbenden Nachfolger weiter. Erwartet, dass der Aufrufer die Sperre hält.
+ * @returns {Promise<{versions: number, warnings: Array<{kind: string, name: string, label: string}>}>}
+ */
+async function propagateUnlocked(actor) {
+  const result = { versions: 0, warnings: [] };
+  const state = getState(actor);
+  if (!state.persisted) return result;
+  const active = state.versions[state.activeId];
+  const source = captureSnapshot(actor);
+  const current = trackState(source);
+  const basePath = (id) => `flags.${MODULE_ID}.versions.${id}.base`;
+  if (!active.base) {
+    await actor.update({ [basePath(active.id)]: current }, { render: false });
+    return result;
+  }
+  const delta = diffState(active.base, current);
+  if (delta.empty) return result;
+
+  const costs = game.dsa5?.config?.advancementCosts ?? CONFIG.DSA5?.advancementCosts;
+  const update = { [basePath(active.id)]: current };
+  for (const version of inheritors(state.versions, active.id)) {
+    if (!version.snapshot) continue;
+    const target = { system: foundry.utils.deepClone(version.snapshot.system), items: foundry.utils.deepClone(version.snapshot.items ?? []) };
+    const targetBase = version.base ? foundry.utils.deepClone(version.base) : trackState(target);
+    const { warnings } = applyDelta({ delta, source, target, targetBase, costs });
+    const prefix = `flags.${MODULE_ID}.versions.${version.id}`;
+    update[`${prefix}.snapshot.system`] = target.system;
+    update[`${prefix}.snapshot.items`] = target.items;
+    update[`${prefix}.base`] = targetBase;
+    result.versions++;
+    for (const warning of warnings) result.warnings.push({ ...warning, label: version.label });
+  }
+  await actor.update(update, { render: false });
+  return result;
+}
+
+function reportPropagation(result, { quiet = false } = {}) {
+  if (!result) return;
+  if (result.versions && !quiet) ui.notifications.info(t("Propagated", { count: result.versions }));
+  const duplicates = result.warnings.filter((w) => w.kind === "duplicate");
+  if (duplicates.length) {
+    const list = [...new Set(duplicates.map((w) => `${w.name} (${w.label})`))].join(", ");
+    ui.notifications.warn(t("PropagateDuplicate", { list }), { permanent: true });
+  }
+}
+
+/** Gibt Steigerungen der aktiven Version sofort an die erbenden Nachfolger weiter. */
+export async function propagate(actor) {
+  if (!can("switch", actor)) return void ui.notifications.warn(t("NoPermission"));
+  const result = await withLock(actor, () => propagateUnlocked(actor));
+  reportPropagation(result);
+  if (result && !result.versions) ui.notifications.info(t("PropagateNothing"));
+  return result;
+}
+
+/** Schaltet für eine Version ein oder aus, ob sie Steigerungen ihrer Basis erbt. */
+export async function setInherit(actor, id, enabled) {
+  if (!can("create", actor)) return void ui.notifications.warn(t("NoPermission"));
+  return withLock(actor, async () => {
+    const state = getState(actor);
+    const version = state.versions[id];
+    if (!state.persisted || !version?.parentId) return false;
+    // Erst weitergeben, damit die Umstellung genau ab jetzt gilt.
+    if (enabled === false) reportPropagation(await propagateUnlocked(actor), { quiet: true });
+    await actor.update({ [`flags.${MODULE_ID}.versions.${id}.inherit`]: !!enabled });
+    return true;
+  });
+}
+
 // Die Basisklasse umgeht die DSA5-Überschreibung von Actor.create, die Standard-Items ergänzen würde.
 const ActorBase = () => foundry.documents?.Actor ?? Actor;
 
@@ -146,12 +226,15 @@ const ActorBase = () => foundry.documents?.Actor ?? Actor;
 /**
  * Legt eine neue Version als Kopie einer Basisversion an.
  * @param {Actor} actor
- * @param {{label: string, note?: string, baseId?: string, apBonus?: number, activate?: boolean, updateTokens?: boolean}} options
+ * @param {{label: string, note?: string, baseId?: string, apBonus?: number, inherit?: boolean, activate?: boolean, updateTokens?: boolean}} options
  */
-export async function createVersion(actor, { label, note = "", baseId, apBonus = 0, activate = false, updateTokens = false } = {}) {
+export async function createVersion(actor, { label, note = "", baseId, apBonus = 0, inherit = true, activate = false, updateTokens = false } = {}) {
   if (!can("create", actor)) return void ui.notifications.warn(t("NoPermission"));
   const id = await withLock(actor, async () => {
-    const state = await ensureState(actor);
+    await ensureState(actor);
+    // Offene Steigerungen zuerst weitergeben, sonst bekäme die neue Kopie sie später doppelt.
+    reportPropagation(await propagateUnlocked(actor), { quiet: true });
+    const state = getState(actor);
     baseId = baseId && state.versions[baseId] ? baseId : state.activeId;
     const base = state.versions[baseId];
     const snapshot = baseId === state.activeId || !base.snapshot ? captureSnapshot(actor) : foundry.utils.deepClone(base.snapshot);
@@ -160,7 +243,7 @@ export async function createVersion(actor, { label, note = "", baseId, apBonus =
       foundry.utils.setProperty(snapshot.system, AP_PATH, foundry.utils.getProperty(snapshot.system, AP_PATH) + apBonus);
     }
     const newId = foundry.utils.randomID();
-    const version = { id: newId, label: (label || "").trim() || t("NewVersion"), note: (note || "").trim(), parentId: baseId, createdAt: Date.now(), snapshot };
+    const version = { id: newId, label: (label || "").trim() || t("NewVersion"), note: (note || "").trim(), parentId: baseId, createdAt: Date.now(), inherit: inherit !== false, base: trackState(snapshot), snapshot };
     await actor.update({ [`flags.${MODULE_ID}.versions.${newId}`]: version });
     return newId;
   });
@@ -174,9 +257,12 @@ export async function createVersion(actor, { label, note = "", baseId, apBonus =
 export async function switchVersion(actor, targetId, { updateTokens = false } = {}) {
   if (!can("switch", actor)) return void ui.notifications.warn(t("NoPermission"));
   return withLock(actor, async () => {
-    const state = await ensureState(actor);
+    await ensureState(actor);
+    if (!getState(actor).versions[targetId]) return false;
+    // Steigerungen der bisherigen Version an ihre Nachfolger weitergeben, bevor gewechselt wird.
+    reportPropagation(await propagateUnlocked(actor), { quiet: true });
+    const state = getState(actor);
     const target = state.versions[targetId];
-    if (!target) return false;
     if (targetId === state.activeId) return true;
     if (!target.snapshot) {
       ui.notifications.error(t("NoSnapshot"));
