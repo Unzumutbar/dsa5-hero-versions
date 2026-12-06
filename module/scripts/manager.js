@@ -1,0 +1,194 @@
+import * as V from "./versions.js";
+
+const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+const MODULE_ID = V.MODULE_ID;
+
+const t = (key, data) => (data ? game.i18n.format(`DHV.${key}`, data) : game.i18n.localize(`DHV.${key}`));
+const esc = (value) => foundry.utils.escapeHTML(String(value ?? ""));
+const formData = (button) => new foundry.applications.ux.FormDataExtended(button.form).object;
+
+/** Verwaltungsfenster für die Versionen eines Actors. */
+export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
+  constructor(actor, options = {}) {
+    super({ ...options, id: `dhv-manager-${actor.id}` });
+    this.actor = actor;
+  }
+
+  static DEFAULT_OPTIONS = {
+    classes: ["dhv-manager"],
+    tag: "div",
+    window: { icon: "fa-solid fa-clock-rotate-left", resizable: true },
+    position: { width: 620, height: "auto" },
+    actions: {
+      create: VersionManager.#onCreate,
+      switch: VersionManager.#onSwitch,
+      edit: VersionManager.#onEdit,
+      delete: VersionManager.#onDelete,
+      extract: VersionManager.#onExtract,
+      sync: VersionManager.#onSync
+    }
+  };
+
+  static PARTS = {
+    main: { template: `modules/${MODULE_ID}/templates/manager.hbs` }
+  };
+
+  /** Öffnet (oder fokussiert) das Fenster für einen Actor. */
+  static open(actor) {
+    actor = V.resolveActor(actor);
+    if (!actor) return void ui.notifications.warn(t("Unsupported"));
+    const existing = foundry.applications.instances.get(`dhv-manager-${actor.id}`);
+    if (existing) {
+      existing.bringToFront?.();
+      return existing.render({ force: true });
+    }
+    return new VersionManager(actor).render({ force: true });
+  }
+
+  get title() {
+    return t("ManagerTitle", { name: this.actor.name });
+  }
+
+  async _prepareContext() {
+    const actor = this.actor;
+    const state = V.getState(actor);
+    const canSwitch = V.can("switch", actor);
+    const canCreate = V.can("create", actor);
+    const canDelete = V.can("delete", actor);
+    const rows = V.getTree(actor).map(({ version, depth, isActive }) => {
+      const info = V.describeVersion(actor, version, isActive);
+      const parent = version.parentId ? state.versions[version.parentId] : null;
+      return {
+        id: version.id,
+        label: version.label,
+        note: version.note,
+        depth,
+        isActive,
+        ...info,
+        parentLabel: parent?.label ?? null,
+        created: version.createdAt ? new Date(version.createdAt).toLocaleDateString(game.i18n.lang) : null,
+        canSwitch: canSwitch && !isActive,
+        canDelete: canDelete && !isActive
+      };
+    });
+    return { rows, sync: state.sync, canCreate, canExtract: canCreate && game.user.can("ACTOR_CREATE"), activeId: state.activeId };
+  }
+
+  _onFirstRender(context, options) {
+    super._onFirstRender?.(context, options);
+    if (this.actor.apps) this.actor.apps[this.id] = this;
+  }
+
+  _onClose(options) {
+    super._onClose?.(options);
+    if (this.actor.apps) delete this.actor.apps[this.id];
+  }
+
+  /* -------------------------------------------- */
+
+  static async #onCreate(event, target) {
+    const actor = this.actor;
+    const state = V.getState(actor);
+    const baseId = target.dataset.versionId || state.activeId;
+    const options = V.getTree(actor)
+      .map(({ version, depth }) => `<option value="${version.id}" ${version.id === baseId ? "selected" : ""}>${"– ".repeat(depth)}${esc(version.label)}${version.note ? ` (${esc(version.note)})` : ""}</option>`)
+      .join("");
+    const content = `
+      <div class="form-group"><label>${t("FieldLabel")}</label><div class="form-fields"><input type="text" name="label" placeholder="${t("FieldLabelHint")}" autofocus required></div></div>
+      <div class="form-group"><label>${t("FieldNote")}</label><div class="form-fields"><input type="text" name="note" placeholder="${t("FieldNoteHint")}"></div></div>
+      <div class="form-group"><label>${t("FieldBase")}</label><div class="form-fields"><select name="baseId">${options}</select></div><p class="hint">${t("FieldBaseHint")}</p></div>
+      <div class="form-group"><label>${t("FieldAp")}</label><div class="form-fields"><input type="number" name="apBonus" value="0" step="1"></div><p class="hint">${t("FieldApHint")}</p></div>
+      <div class="form-group"><label>${t("FieldActivate")}</label><div class="form-fields"><input type="checkbox" name="activate"></div></div>`;
+    const data = await DialogV2.prompt({
+      window: { title: t("CreateTitle", { name: actor.name }), icon: "fa-solid fa-plus" },
+      position: { width: 460 },
+      content,
+      ok: { label: t("Create"), icon: "fa-solid fa-check", callback: (ev, button) => formData(button) },
+      rejectClose: false
+    });
+    if (!data) return;
+    let updateTokens = false;
+    if (data.activate) {
+      const choice = await VersionManager.#askTokens(actor);
+      if (choice === null) data.activate = false;
+      else updateTokens = choice;
+    }
+    await V.createVersion(actor, { ...data, updateTokens });
+    this.render();
+  }
+
+  static async #onSwitch(event, target) {
+    const actor = this.actor;
+    const updateTokens = await VersionManager.#askTokens(actor);
+    if (updateTokens === null) return;
+    await V.switchVersion(actor, target.dataset.versionId, { updateTokens });
+    this.render();
+  }
+
+  /**
+   * Klärt je nach Einstellung, ob platzierte Tokens mit aktualisiert werden.
+   * @returns {Promise<boolean|null>} null = Abbruch
+   */
+  static async #askTokens(actor) {
+    const mode = game.settings.get(MODULE_ID, "tokenUpdate");
+    if (mode === "never") return false;
+    const count = V.getLinkedTokens(actor).length;
+    if (!count) return false;
+    if (mode === "always") return true;
+    const choice = await DialogV2.wait({
+      window: { title: t("TokenAskTitle"), icon: "fa-solid fa-circle-user" },
+      content: `<p>${t("TokenAskText", { count })}</p>`,
+      buttons: [
+        { action: "yes", label: t("TokenAskYes"), icon: "fa-solid fa-check", default: true },
+        { action: "no", label: t("TokenAskNo"), icon: "fa-solid fa-xmark" },
+        { action: "cancel", label: t("Cancel") }
+      ],
+      rejectClose: false
+    });
+    if (choice === "yes") return true;
+    if (choice === "no") return false;
+    return null;
+  }
+
+  static async #onEdit(event, target) {
+    const actor = this.actor;
+    const version = V.getState(actor).versions[target.dataset.versionId];
+    if (!version) return;
+    const content = `
+      <div class="form-group"><label>${t("FieldLabel")}</label><div class="form-fields"><input type="text" name="label" value="${esc(version.label)}" autofocus required></div></div>
+      <div class="form-group"><label>${t("FieldNote")}</label><div class="form-fields"><input type="text" name="note" value="${esc(version.note)}" placeholder="${t("FieldNoteHint")}"></div></div>`;
+    const data = await DialogV2.prompt({
+      window: { title: t("EditTitle"), icon: "fa-solid fa-pen" },
+      content,
+      ok: { label: t("Save"), icon: "fa-solid fa-check", callback: (ev, button) => formData(button) },
+      rejectClose: false
+    });
+    if (!data) return;
+    await V.editVersion(actor, version.id, data);
+    this.render();
+  }
+
+  static async #onDelete(event, target) {
+    const actor = this.actor;
+    const version = V.getState(actor).versions[target.dataset.versionId];
+    if (!version) return;
+    const ok = await DialogV2.confirm({
+      window: { title: t("DeleteTitle"), icon: "fa-solid fa-trash" },
+      content: `<p>${t("DeleteText", { label: esc(version.label), name: esc(actor.name) })}</p>`,
+      rejectClose: false
+    });
+    if (!ok) return;
+    await V.deleteVersion(actor, version.id);
+    this.render();
+  }
+
+  static async #onExtract(event, target) {
+    const created = await V.extractVersion(this.actor, target.dataset.versionId);
+    created?.sheet?.render({ force: true });
+  }
+
+  static async #onSync(event, target) {
+    await V.setSync(this.actor, target.dataset.group, target.checked);
+    this.render();
+  }
+}

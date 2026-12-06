@@ -1,0 +1,44 @@
+<div class="dhv-body">
+  <ol class="dhv-list">
+    {{#each rows}}
+    <li class="dhv-row {{#if isActive}}active{{/if}}" style="--dhv-depth: {{depth}};">
+      <img class="dhv-portrait" src="{{img}}" alt="">
+      <div class="dhv-info">
+        <div class="dhv-title">
+          <strong>{{label}}</strong>
+          {{#if note}}<span class="dhv-note">{{note}}</span>{{/if}}
+          {{#if isActive}}<span class="dhv-badge">{{localize "DHV.Active"}}</span>{{/if}}
+        </div>
+        <div class="dhv-meta">
+          <span>{{name}}</span>
+          {{#if (ne ap null)}}<span>{{ap}} {{localize "DHV.ApShort"}}</span>{{/if}}
+          {{#if parentLabel}}<span>{{localize "DHV.BasedOn"}} {{parentLabel}}</span>{{/if}}
+          {{#if created}}<span>{{created}}</span>{{/if}}
+        </div>
+      </div>
+      <div class="dhv-controls">
+        {{#if canSwitch}}<button type="button" data-action="switch" data-version-id="{{id}}" data-tooltip="DHV.Switch"><i class="fa-solid fa-right-left"></i></button>{{/if}}
+        {{#if @root.canCreate}}
+        <button type="button" data-action="create" data-version-id="{{id}}" data-tooltip="DHV.CreateFrom"><i class="fa-solid fa-code-branch"></i></button>
+        <button type="button" data-action="edit" data-version-id="{{id}}" data-tooltip="DHV.Edit"><i class="fa-solid fa-pen"></i></button>
+        {{/if}}
+        {{#if @root.canExtract}}<button type="button" data-action="extract" data-version-id="{{id}}" data-tooltip="DHV.Extract"><i class="fa-solid fa-user-plus"></i></button>{{/if}}
+        {{#if canDelete}}<button type="button" data-action="delete" data-version-id="{{id}}" data-tooltip="DHV.Delete"><i class="fa-solid fa-trash"></i></button>{{/if}}
+      </div>
+    </li>
+    {{/each}}
+  </ol>
+
+  {{#if canCreate}}
+  <button type="button" class="dhv-new" data-action="create" data-version-id="{{activeId}}">
+    <i class="fa-solid fa-plus"></i> {{localize "DHV.NewVersion"}}
+  </button>
+
+  <fieldset class="dhv-sync">
+    <legend>{{localize "DHV.SyncTitle"}}</legend>
+    <label><input type="checkbox" data-action="sync" data-group="notes" {{checked sync.notes}}> {{localize "DHV.SyncNotes"}}</label>
+    <label><input type="checkbox" data-action="sync" data-group="origin" {{checked sync.origin}}> {{localize "DHV.SyncOrigin"}}</label>
+    <p class="hint">{{localize "DHV.SyncHint"}}</p>
+  </fieldset>
+  {{/if}}
+</div>

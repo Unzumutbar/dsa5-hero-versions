@@ -1,0 +1,326 @@
+export const MODULE_ID = "dsa5-hero-versions";
+
+const AP_PATH = "details.experience.total";
+
+/** Felder unter system.details, die als "Stammdaten" über alle Versionen geteilt werden können. */
+const SYNC_FIELDS = {
+  notes: ["notes", "biography"],
+  origin: ["species", "gender", "culture", "Home", "family", "haircolor", "eyecolor", "distinguishingmark"]
+};
+
+const locks = new Set();
+
+const t = (key, data) => (data ? game.i18n.format(`DHV.${key}`, data) : game.i18n.localize(`DHV.${key}`));
+
+/* -------------------------------------------- */
+/*  Berechtigungen                              */
+/* -------------------------------------------- */
+
+/** Löst Token-Actors auf den Basis-Actor auf; Kompendium-Actors werden nicht unterstützt. */
+export function resolveActor(actor) {
+  if (!actor) return null;
+  const base = actor.isToken ? (actor.token?.baseActor ?? game.actors.get(actor.id)) : actor;
+  if (!base || base.pack) return null;
+  return base;
+}
+
+/** @param {"create"|"switch"|"delete"} action */
+export function can(action, actor) {
+  if (!actor?.isOwner) return false;
+  const key = { create: "roleCreate", switch: "roleSwitch", delete: "roleDelete" }[action];
+  return game.user.role >= game.settings.get(MODULE_ID, key);
+}
+
+/* -------------------------------------------- */
+/*  Zustand                                     */
+/* -------------------------------------------- */
+
+/** Liefert den Versionszustand; ohne gespeicherte Versionen einen impliziten mit nur "Original". */
+export function getState(actor) {
+  const raw = actor.flags?.[MODULE_ID];
+  if (raw?.versions && raw.activeId && raw.versions[raw.activeId]) {
+    return { activeId: raw.activeId, versions: raw.versions, sync: { notes: false, origin: false, ...(raw.sync ?? {}) }, persisted: true };
+  }
+  return {
+    activeId: "original",
+    versions: { original: { id: "original", label: t("Original"), note: "", parentId: null, createdAt: null, snapshot: null } },
+    sync: { notes: false, origin: false },
+    persisted: false
+  };
+}
+
+async function ensureState(actor) {
+  const state = getState(actor);
+  if (!state.persisted) {
+    await actor.update({ [`flags.${MODULE_ID}`]: { activeId: state.activeId, versions: state.versions, sync: state.sync } }, { render: false });
+  }
+  return getState(actor);
+}
+
+/** Anzahl der Versionen (mindestens 1). */
+export function versionCount(actor) {
+  return Object.keys(getState(actor).versions).length;
+}
+
+/** Versionen als flache, nach Stammbaum sortierte Liste mit Tiefe. */
+export function getTree(actor) {
+  const state = getState(actor);
+  const all = Object.values(state.versions);
+  const byParent = new Map();
+  for (const v of all) {
+    const parent = v.parentId && state.versions[v.parentId] ? v.parentId : null;
+    if (!byParent.has(parent)) byParent.set(parent, []);
+    byParent.get(parent).push(v);
+  }
+  for (const list of byParent.values()) list.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+  const rows = [];
+  const walk = (parent, depth) => {
+    for (const v of byParent.get(parent) ?? []) {
+      rows.push({ version: v, depth, isActive: v.id === state.activeId });
+      walk(v.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return rows;
+}
+
+/** Anzeigedaten (Name, Bild, AP) einer Version – live für die aktive, sonst aus dem Snapshot. */
+export function describeVersion(actor, version, isActive) {
+  const src = isActive || !version.snapshot
+    ? { name: actor.name, img: actor.img, system: actor.system, token: actor.prototypeToken?.texture?.src }
+    : { name: version.snapshot.name, img: version.snapshot.img, system: version.snapshot.system, token: version.snapshot.prototypeToken?.texture?.src };
+  const ap = foundry.utils.getProperty(src.system ?? {}, AP_PATH);
+  return { name: src.name, img: src.img, tokenImg: src.token, ap: Number.isFinite(ap) ? ap : null };
+}
+
+/* -------------------------------------------- */
+/*  Snapshots                                   */
+/* -------------------------------------------- */
+
+function captureSnapshot(actor) {
+  const data = actor.toObject();
+  const flags = foundry.utils.deepClone(data.flags ?? {});
+  delete flags[MODULE_ID];
+  return {
+    name: data.name,
+    img: data.img,
+    system: data.system,
+    prototypeToken: data.prototypeToken,
+    items: data.items ?? [],
+    effects: data.effects ?? [],
+    flags
+  };
+}
+
+/** Übernimmt geteilte Stammdaten aus der gerade aktiven Version in die Zielversion. */
+function applySync(sync, fromSystem, toSystem) {
+  if (!fromSystem?.details || !toSystem?.details) return;
+  for (const [group, fields] of Object.entries(SYNC_FIELDS)) {
+    if (!sync?.[group]) continue;
+    for (const field of fields) {
+      if (field in fromSystem.details) toSystem.details[field] = foundry.utils.deepClone(fromSystem.details[field]);
+    }
+  }
+}
+
+async function withLock(actor, fn) {
+  if (locks.has(actor.id)) {
+    ui.notifications.warn(t("Busy"));
+    return null;
+  }
+  locks.add(actor.id);
+  try {
+    return await fn();
+  } finally {
+    locks.delete(actor.id);
+  }
+}
+
+// Die Basisklasse umgeht die DSA5-Überschreibung von Actor.create, die Standard-Items ergänzen würde.
+const ActorBase = () => foundry.documents?.Actor ?? Actor;
+
+/* -------------------------------------------- */
+/*  Operationen                                 */
+/* -------------------------------------------- */
+
+/**
+ * Legt eine neue Version als Kopie einer Basisversion an.
+ * @param {Actor} actor
+ * @param {{label: string, note?: string, baseId?: string, apBonus?: number, activate?: boolean, updateTokens?: boolean}} options
+ */
+export async function createVersion(actor, { label, note = "", baseId, apBonus = 0, activate = false, updateTokens = false } = {}) {
+  if (!can("create", actor)) return void ui.notifications.warn(t("NoPermission"));
+  const id = await withLock(actor, async () => {
+    const state = await ensureState(actor);
+    baseId = baseId && state.versions[baseId] ? baseId : state.activeId;
+    const base = state.versions[baseId];
+    const snapshot = baseId === state.activeId || !base.snapshot ? captureSnapshot(actor) : foundry.utils.deepClone(base.snapshot);
+    apBonus = Number(apBonus) || 0;
+    if (apBonus && Number.isFinite(foundry.utils.getProperty(snapshot.system, AP_PATH))) {
+      foundry.utils.setProperty(snapshot.system, AP_PATH, foundry.utils.getProperty(snapshot.system, AP_PATH) + apBonus);
+    }
+    const newId = foundry.utils.randomID();
+    const version = { id: newId, label: (label || "").trim() || t("NewVersion"), note: (note || "").trim(), parentId: baseId, createdAt: Date.now(), snapshot };
+    await actor.update({ [`flags.${MODULE_ID}.versions.${newId}`]: version });
+    return newId;
+  });
+  if (id && activate) await switchVersion(actor, id, { updateTokens });
+  return id;
+}
+
+/**
+ * Wechselt die aktive Version: sichert den aktuellen Stand und spielt den Snapshot der Zielversion ein.
+ */
+export async function switchVersion(actor, targetId, { updateTokens = false } = {}) {
+  if (!can("switch", actor)) return void ui.notifications.warn(t("NoPermission"));
+  return withLock(actor, async () => {
+    const state = await ensureState(actor);
+    const target = state.versions[targetId];
+    if (!target) return false;
+    if (targetId === state.activeId) return true;
+    if (!target.snapshot) {
+      ui.notifications.error(t("NoSnapshot"));
+      return false;
+    }
+    const fromId = state.activeId;
+    const snap = foundry.utils.deepClone(target.snapshot);
+    const out = captureSnapshot(actor);
+    applySync(state.sync, out.system, snap.system);
+
+    try {
+      // 1) Aktuellen Stand sichern. Bis Schritt 3 existieren beide Snapshots, es geht also nichts verloren.
+      const outPath = `flags.${MODULE_ID}.versions.${fromId}.snapshot`;
+      if (state.versions[fromId].snapshot) await actor.update({ [outPath]: null }, { render: false });
+      await actor.update({ [outPath]: out, [`flags.${MODULE_ID}.switching`]: targetId }, { render: false });
+
+      // 2) Alles in EINEM Update einspielen: Kerndaten, Gegenstände und Effekte der Zielversion
+      //    (vorhandene IDs werden überschrieben, fehlende angelegt) und Zielversion als aktiv markieren.
+      //    So sieht DSA5 keinen halbfertigen Zwischenstand, aus dem es Zustände ableiten würde.
+      const keepItems = new Set(snap.items.map((i) => i._id));
+      const keepEffects = new Set(snap.effects.map((e) => e._id));
+      await actor.update({
+        name: snap.name,
+        img: snap.img,
+        system: snap.system,
+        prototypeToken: snap.prototypeToken,
+        items: snap.items,
+        effects: snap.effects,
+        flags: {
+          ...(snap.flags ?? {}),
+          [MODULE_ID]: { activeId: targetId, switching: null, versions: { [targetId]: { snapshot: null } } }
+        }
+      });
+
+      // 3) Was nicht zur Zielversion gehört, entfernen.
+      const staleItems = actor.items.filter((i) => !keepItems.has(i.id)).map((i) => i.id);
+      if (staleItems.length) await actor.deleteEmbeddedDocuments("Item", staleItems);
+      const staleEffects = () => actor.effects.filter((e) => !keepEffects.has(e.id)).map((e) => e.id);
+      if (staleEffects().length) await actor.deleteEmbeddedDocuments("ActiveEffect", staleEffects());
+
+      // 4) DSA5 leitet Zustände (Schmerz, Belastung …) zeitversetzt neu ab; was dabei aus dem
+      //    kurzen Mischzustand entstanden ist, wird nach einer Atempause wieder entfernt.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const late = staleEffects().filter((id) => actor.effects.has(id));
+      if (late.length) await actor.deleteEmbeddedDocuments("ActiveEffect", late).catch(() => {});
+    } catch (err) {
+      console.error(`${MODULE_ID} | switch failed`, err);
+      ui.notifications.error(t("SwitchFailed"), { permanent: true });
+      return false;
+    }
+
+    if (updateTokens) await updatePlacedTokens(actor);
+    ui.notifications.info(t("Switched", { name: actor.name, label: target.label }));
+    return true;
+  });
+}
+
+/** Verknüpfte, bereits platzierte Tokens des Actors. */
+export function getLinkedTokens(actor) {
+  try {
+    return actor.getDependentTokens({ linked: true }).filter((tk) => tk.id && tk.parent && tk.actorLink && tk.canUserModify(game.user, "update"));
+  } catch (err) {
+    return [];
+  }
+}
+
+/** Überträgt das Prototyp-Token der aktiven Version auf alle platzierten, verknüpften Tokens. */
+export async function updatePlacedTokens(actor) {
+  const proto = actor.prototypeToken.toObject();
+  for (const key of ["actorLink", "randomImg", "appendNumber", "prependAdjective", "flags", "delta", "x", "y", "elevation", "rotation", "hidden", "sort"]) delete proto[key];
+  const byScene = new Map();
+  for (const token of getLinkedTokens(actor)) {
+    if (!token.parent) continue;
+    if (!byScene.has(token.parent)) byScene.set(token.parent, []);
+    byScene.get(token.parent).push({ _id: token.id, ...foundry.utils.deepClone(proto) });
+  }
+  for (const [scene, updates] of byScene) {
+    try {
+      await scene.updateEmbeddedDocuments("Token", updates);
+    } catch (err) {
+      console.warn(`${MODULE_ID} | token update failed on scene ${scene.name}`, err);
+    }
+  }
+}
+
+/** Ändert Bezeichnung und Zeitangabe einer Version. */
+export async function editVersion(actor, id, { label, note }) {
+  if (!can("create", actor)) return void ui.notifications.warn(t("NoPermission"));
+  const state = await ensureState(actor);
+  if (!state.versions[id]) return;
+  await actor.update({
+    [`flags.${MODULE_ID}.versions.${id}.label`]: (label || "").trim() || state.versions[id].label,
+    [`flags.${MODULE_ID}.versions.${id}.note`]: (note || "").trim()
+  });
+}
+
+/** Löscht eine inaktive Version; abgeleitete Versionen hängen danach an deren Basis. */
+export async function deleteVersion(actor, id) {
+  if (!can("delete", actor)) return void ui.notifications.warn(t("NoPermission"));
+  return withLock(actor, async () => {
+    const state = getState(actor);
+    const version = state.versions[id];
+    if (!state.persisted || !version) return false;
+    if (id === state.activeId) {
+      ui.notifications.warn(t("CannotDeleteActive"));
+      return false;
+    }
+    const reparent = {};
+    for (const v of Object.values(state.versions)) {
+      if (v.parentId === id) reparent[`flags.${MODULE_ID}.versions.${v.id}.parentId`] = version.parentId ?? null;
+    }
+    if (Object.keys(reparent).length) await actor.update(reparent, { render: false });
+    await actor.unsetFlag(MODULE_ID, `versions.${id}`);
+    return true;
+  });
+}
+
+/** Schaltet die Kopplung einer Stammdaten-Gruppe ein oder aus. */
+export async function setSync(actor, group, enabled) {
+  if (!can("create", actor) || !(group in SYNC_FIELDS)) return;
+  await ensureState(actor);
+  await actor.update({ [`flags.${MODULE_ID}.sync.${group}`]: !!enabled });
+}
+
+/** Zieht eine Version als eigenständigen Actor heraus (z. B. wenn zwei Versionen gleichzeitig auftreten). */
+export async function extractVersion(actor, id) {
+  if (!can("create", actor) || !game.user.can("ACTOR_CREATE")) return void ui.notifications.warn(t("NoPermission"));
+  const state = getState(actor);
+  const version = state.versions[id];
+  if (!version) return null;
+  const snap = id === state.activeId || !version.snapshot ? captureSnapshot(actor) : foundry.utils.deepClone(version.snapshot);
+  const data = {
+    name: `${snap.name} (${version.label})`,
+    type: actor.type,
+    img: snap.img,
+    system: snap.system,
+    prototypeToken: { ...snap.prototypeToken, name: `${snap.prototypeToken?.name ?? snap.name} (${version.label})` },
+    items: snap.items,
+    effects: snap.effects,
+    folder: actor.folder?.id ?? null,
+    ownership: foundry.utils.deepClone(actor.ownership),
+    flags: { ...(snap.flags ?? {}), [MODULE_ID]: { extractedFrom: { actorId: actor.id, versionId: id, label: version.label } } }
+  };
+  const [created] = await ActorBase().createDocuments([data], { keepEmbeddedIds: true });
+  if (created) ui.notifications.info(t("Extracted", { name: created.name }));
+  return created ?? null;
+}

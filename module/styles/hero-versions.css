@@ -1,0 +1,132 @@
+.dhv-manager .dhv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.dhv-manager .dhv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.dhv-manager .dhv-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: calc(var(--dhv-depth, 0) * 1.5rem);
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--color-border, rgba(127, 127, 127, 0.4));
+  border-left-width: 4px;
+  border-radius: 6px;
+}
+
+.dhv-manager .dhv-row.active {
+  border-left-color: var(--color-warm-2, #c9593f);
+  background: rgba(201, 89, 63, 0.12);
+}
+
+.dhv-manager .dhv-portrait {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 4px;
+  border: none;
+}
+
+.dhv-manager .dhv-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dhv-manager .dhv-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dhv-manager .dhv-note {
+  opacity: 0.8;
+  font-style: italic;
+}
+
+.dhv-manager .dhv-badge {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--color-warm-2, #c9593f);
+  color: #fff;
+}
+
+.dhv-manager .dhv-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.dhv-manager .dhv-controls {
+  display: flex;
+  gap: 0.25rem;
+  flex: none;
+}
+
+.dhv-manager .dhv-controls button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  line-height: 1;
+}
+
+.dhv-manager .dhv-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.dhv-manager .dhv-sync label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.dhv-manager .hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.window-header .dhv-header-button {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.4rem;
+  white-space: nowrap;
+}
+
+.window-header .dhv-header-button span {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8rem;
+}
+
+/* DSA5 "Immersive"-Skin: Pergament-Hintergrund, daher immer dunkle Schrift. */
+body.dsa5-immersive .dhv-manager .window-content,
+body.dsa5-immersive .dhv-manager .window-content legend,
+body.dsa5-immersive .dhv-manager .window-content label,
+body.dsa5-immersive .dhv-manager .window-content .hint {
+  color: #191813;
+}

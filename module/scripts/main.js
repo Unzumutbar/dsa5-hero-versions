@@ -1,0 +1,116 @@
+import * as V from "./versions.js";
+import { VersionManager } from "./manager.js";
+
+const MODULE_ID = V.MODULE_ID;
+const ICON = "fa-solid fa-clock-rotate-left";
+
+Hooks.once("init", () => {
+  const roles = {
+    [CONST.USER_ROLES.PLAYER]: "DHV.RolePlayer",
+    [CONST.USER_ROLES.TRUSTED]: "DHV.RoleTrusted",
+    [CONST.USER_ROLES.ASSISTANT]: "DHV.RoleAssistant",
+    [CONST.USER_ROLES.GAMEMASTER]: "DHV.RoleGM"
+  };
+  const roleSetting = (key, def) =>
+    game.settings.register(MODULE_ID, key, {
+      name: `DHV.Settings.${key}.Name`,
+      hint: `DHV.Settings.${key}.Hint`,
+      scope: "world",
+      config: true,
+      type: Number,
+      choices: roles,
+      default: def
+    });
+  roleSetting("roleCreate", CONST.USER_ROLES.GAMEMASTER);
+  roleSetting("roleSwitch", CONST.USER_ROLES.PLAYER);
+  roleSetting("roleDelete", CONST.USER_ROLES.GAMEMASTER);
+
+  game.settings.register(MODULE_ID, "tokenUpdate", {
+    name: "DHV.Settings.tokenUpdate.Name",
+    hint: "DHV.Settings.tokenUpdate.Hint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: { ask: "DHV.Settings.tokenUpdate.Ask", always: "DHV.Settings.tokenUpdate.Always", never: "DHV.Settings.tokenUpdate.Never" },
+    default: "ask"
+  });
+
+  game.modules.get(MODULE_ID).api = {
+    open: (actor) => VersionManager.open(actor),
+    getState: V.getState,
+    getTree: V.getTree,
+    createVersion: V.createVersion,
+    switchVersion: V.switchVersion,
+    editVersion: V.editVersion,
+    deleteVersion: V.deleteVersion,
+    extractVersion: V.extractVersion,
+    updatePlacedTokens: V.updatePlacedTokens
+  };
+});
+
+/* -------------------------------------------- */
+/*  Heldenbogen: Eintrag im Menü + Knopf in der Titelleiste */
+/* -------------------------------------------- */
+
+Hooks.on("getHeaderControlsActorSheetV2", (app, controls) => {
+  const actor = V.resolveActor(app.document ?? app.actor);
+  if (!actor?.isOwner) return;
+  controls.push({
+    icon: ICON,
+    label: "DHV.Versions",
+    action: "dhvVersions",
+    onClick: () => VersionManager.open(actor)
+  });
+});
+
+Hooks.on("renderActorSheetV2", (app, element) => {
+  try {
+    const actor = V.resolveActor(app.document ?? app.actor);
+    const root = app.window?.header ?? (element?.closest?.(".application") ?? element)?.querySelector?.(".window-header");
+    if (!actor?.isOwner || !root) return;
+    root.querySelector(".dhv-header-button")?.remove();
+
+    const state = V.getState(actor);
+    const count = Object.keys(state.versions).length;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "header-control dhv-header-button";
+    button.dataset.tooltip = game.i18n.localize("DHV.Versions");
+    button.innerHTML = `<i class="${ICON}"></i>${count > 1 ? `<span>${foundry.utils.escapeHTML(state.versions[state.activeId].label)}</span>` : ""}`;
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      VersionManager.open(actor);
+    });
+    const anchor = root.querySelector('[data-action="toggleControls"]') ?? root.querySelector('[data-action="close"]');
+    if (anchor) anchor.before(button);
+    else root.append(button);
+  } catch (err) {
+    console.warn(`${MODULE_ID} | header button failed`, err);
+  }
+});
+
+/* -------------------------------------------- */
+/*  Akteure-Verzeichnis: Kontextmenü            */
+/* -------------------------------------------- */
+
+Hooks.on("getActorContextOptions", (app, options) => {
+  const actorFrom = (args) => {
+    let li = args.find((a) => a instanceof HTMLElement) ?? args.find((a) => a?.[0] instanceof HTMLElement)?.[0];
+    li = li?.closest?.("[data-entry-id], [data-document-id]") ?? li;
+    return game.actors.get(li?.dataset?.entryId ?? li?.dataset?.documentId);
+  };
+  const run = (...args) => {
+    const actor = actorFrom(args);
+    if (actor) VersionManager.open(actor);
+  };
+  options.push({
+    name: "DHV.Versions",
+    label: "DHV.Versions",
+    icon: `<i class="${ICON}"></i>`,
+    condition: (...args) => !!actorFrom(args)?.isOwner,
+    visible: (...args) => !!actorFrom(args)?.isOwner,
+    callback: run,
+    onClick: run
+  });
+});
