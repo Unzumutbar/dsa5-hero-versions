@@ -29,8 +29,8 @@
     "FieldApHint": "Added to the total AP of the new version.",
     "FieldActivate": "Activate immediately",
     "TokenAskTitle": "Placed tokens",
-    "TokenAskText": "There are {count} linked token(s) of this actor on scenes. Should they take over image, name and size of the new version?",
-    "TokenAskYes": "Update tokens",
+    "TokenAskText": "There are {count} linked token(s) of this actor on scenes, {here} of them in the viewed scene. Should they take over image, name and size of the new version?",
+    "TokenAskYes": "All scenes",
     "TokenAskNo": "Leave tokens",
     "SyncTitle": "Shared master data",
     "SyncNotes": "Notes & biography",
@@ -60,6 +60,7 @@
     "Propagated": "Advances passed on to {count} version(s).",
     "PropagateNothing": "No new advances to pass on.",
     "PropagateDuplicate": "Already present and therefore not added again: {list}. The AP were paid twice in the later version – please correct manually.",
+    "TokenAskScene": "This scene only",
     "Settings": {
       "roleCreate": {
         "Name": "Create and edit versions",
@@ -77,8 +78,9 @@
         "Name": "Placed tokens on switch",
         "Hint": "What happens to already placed, linked tokens when the version is switched.",
         "Ask": "Ask every time",
-        "Always": "Always update",
-        "Never": "Never update"
+        "Always": "Always, in all scenes",
+        "Never": "Never update",
+        "Scene": "Always, but only in the viewed scene"
       }
     }
   }

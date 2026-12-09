@@ -267,6 +267,7 @@ export async function createVersion(actor, { label, note = "", baseId, apBonus =
  * Wechselt die aktive Version: sichert den aktuellen Stand und spielt den Snapshot der Zielversion ein.
  */
 export async function switchVersion(actor, targetId, { updateTokens = false } = {}) {
+  // updateTokens: true = alle Szenen, "scene" = nur die angezeigte Szene, false = Tokens belassen
   if (!can("switch", actor)) return void ui.notifications.warn(t("NoPermission"));
   return withLock(actor, async () => {
     await ensureState(actor);
@@ -330,27 +331,39 @@ export async function switchVersion(actor, targetId, { updateTokens = false } = 
       return false;
     }
 
-    if (updateTokens) await updatePlacedTokens(actor);
+    if (updateTokens) await updatePlacedTokens(actor, { currentSceneOnly: updateTokens === "scene" });
     ui.notifications.info(t("Switched", { name: actor.name, label: target.label }));
     return true;
   });
 }
 
-/** Verknüpfte, bereits platzierte Tokens des Actors. */
-export function getLinkedTokens(actor) {
+/**
+ * Verknüpfte, bereits platzierte Tokens des Actors.
+ * @param {Actor} actor
+ * @param {{currentSceneOnly?: boolean}} [options]  Nur Tokens der gerade angezeigten Szene
+ */
+export function getLinkedTokens(actor, { currentSceneOnly = false } = {}) {
   try {
-    return actor.getDependentTokens({ linked: true }).filter((tk) => tk.id && tk.parent && tk.actorLink && tk.canUserModify(game.user, "update"));
+    const sceneId = currentSceneOnly ? (canvas?.scene?.id ?? null) : null;
+    if (currentSceneOnly && !sceneId) return [];
+    return actor
+      .getDependentTokens({ linked: true })
+      .filter((tk) => tk.id && tk.parent && tk.actorLink && tk.canUserModify(game.user, "update"))
+      .filter((tk) => !currentSceneOnly || tk.parent.id === sceneId);
   } catch (err) {
     return [];
   }
 }
 
-/** Überträgt das Prototyp-Token der aktiven Version auf alle platzierten, verknüpften Tokens. */
-export async function updatePlacedTokens(actor) {
+/**
+ * Überträgt das Prototyp-Token der aktiven Version auf die platzierten, verknüpften Tokens –
+ * auf allen Szenen oder nur auf der gerade angezeigten.
+ */
+export async function updatePlacedTokens(actor, { currentSceneOnly = false } = {}) {
   const proto = actor.prototypeToken.toObject();
   for (const key of ["actorLink", "randomImg", "appendNumber", "prependAdjective", "flags", "delta", "x", "y", "elevation", "rotation", "hidden", "sort"]) delete proto[key];
   const byScene = new Map();
-  for (const token of getLinkedTokens(actor)) {
+  for (const token of getLinkedTokens(actor, { currentSceneOnly })) {
     if (!token.parent) continue;
     if (!byScene.has(token.parent)) byScene.set(token.parent, []);
     byScene.get(token.parent).push({ _id: token.id, ...foundry.utils.deepClone(proto) });

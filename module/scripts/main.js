@@ -31,7 +31,7 @@ Hooks.once("init", () => {
     scope: "world",
     config: true,
     type: String,
-    choices: { ask: "DHV.Settings.tokenUpdate.Ask", always: "DHV.Settings.tokenUpdate.Always", never: "DHV.Settings.tokenUpdate.Never" },
+    choices: { ask: "DHV.Settings.tokenUpdate.Ask", always: "DHV.Settings.tokenUpdate.Always", scene: "DHV.Settings.tokenUpdate.Scene", never: "DHV.Settings.tokenUpdate.Never" },
     default: "ask"
   });
 

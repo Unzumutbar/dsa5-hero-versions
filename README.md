@@ -27,7 +27,8 @@ eingefroren, bis man zu ihnen wechselt.
 - **Neue Version**: Bezeichnung, Zeitabstand, **Basis** (jede vorhandene Version), optional zusätzliche AP, ob sie
   Steigerungen der Basis erbt, und „Sofort aktivieren“. Die neue Version startet als vollständige Kopie der Basis.
 - **Wechseln**: Der aktuelle Stand wird gesichert und die Zielversion eingespielt. Stehen verknüpfte Tokens des
-  Actors auf Szenen, fragt das Modul, ob sie Bild, Name und Größe übernehmen sollen.
+  Actors auf Szenen, fragt das Modul, ob sie Bild, Name und Größe übernehmen sollen: auf allen Szenen, nur in der
+  angezeigten Szene oder gar nicht.
 - **Stammbaum**: Die Liste ist nach Abstammung eingerückt und nennt Basis, AP und Anlagedatum jeder Version.
 - **Herausziehen**: Kopiert eine Version als eigenständigen Actor, falls zwei Versionen gleichzeitig auftreten sollen.
 - **Löschen**: Entfernt eine inaktive Version. Davon abgeleitete Versionen hängen danach an deren Basis.
@@ -75,7 +76,7 @@ Das Modul steht für Helden, NSCs und Kreaturen der Welt zur Verfügung, nicht f
 | Versionen anlegen und bearbeiten | Spielleiter | Mindestrolle für Anlegen, Umbenennen, Herausziehen und Stammdaten |
 | Version wechseln | Spieler (Besitzer) | Mindestrolle für das Umschalten |
 | Versionen löschen | Spielleiter | Mindestrolle für das Löschen |
-| Platzierte Tokens beim Wechsel | Jedes Mal fragen | Fragen, immer aktualisieren oder nie aktualisieren |
+| Platzierte Tokens beim Wechsel | Jedes Mal fragen | Fragen, immer in allen Szenen, immer nur in der angezeigten Szene oder nie |
 
 Besitzrecht am Actor ist immer nötig. Die Rollen regeln die Bedienung im Modul; sie sind keine Zugriffssperre auf
 Datenebene.
@@ -96,7 +97,7 @@ Datenebene.
 const api = game.modules.get("dsa5-hero-versions").api;
 api.open(actor);                                   // Verwaltung öffnen
 const id = await api.createVersion(actor, {label: "+5 Jahre", note: "5 Jahre später", apBonus: 500});
-await api.switchVersion(actor, id, {updateTokens: true});
+await api.switchVersion(actor, id, {updateTokens: true});   // true = alle Szenen, "scene" = nur die angezeigte
 api.getTree(actor);                                // Versionen in Stammbaum-Reihenfolge
 await api.propagate(actor);                        // Steigerungen der aktiven Version weitergeben
 await api.setInherit(actor, id, false);            // Version von ihrer Basis abkoppeln

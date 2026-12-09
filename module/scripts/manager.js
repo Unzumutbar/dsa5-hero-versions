@@ -135,7 +135,7 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /**
    * Klärt je nach Einstellung, ob platzierte Tokens mit aktualisiert werden.
-   * @returns {Promise<boolean|null>} null = Abbruch
+   * @returns {Promise<boolean|"scene"|null>} true = alle Szenen, "scene" = nur die angezeigte, null = Abbruch
    */
   static async #askTokens(actor) {
     const mode = game.settings.get(MODULE_ID, "tokenUpdate");
@@ -143,17 +143,22 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
     const count = V.getLinkedTokens(actor).length;
     if (!count) return false;
     if (mode === "always") return true;
+    const here = V.getLinkedTokens(actor, { currentSceneOnly: true }).length;
+    if (mode === "scene") return here ? "scene" : false;
+    const sceneButton = here ? [{ action: "scene", label: t("TokenAskScene"), icon: "fa-solid fa-map" }] : [];
     const choice = await DialogV2.wait({
       window: { title: t("TokenAskTitle"), icon: "fa-solid fa-circle-user" },
-      content: `<p>${t("TokenAskText", { count })}</p>`,
+      content: `<p>${t("TokenAskText", { count, here })}</p>`,
       buttons: [
         { action: "yes", label: t("TokenAskYes"), icon: "fa-solid fa-check", default: true },
+        ...sceneButton,
         { action: "no", label: t("TokenAskNo"), icon: "fa-solid fa-xmark" },
         { action: "cancel", label: t("Cancel") }
       ],
       rejectClose: false
     });
     if (choice === "yes") return true;
+    if (choice === "scene") return "scene";
     if (choice === "no") return false;
     return null;
   }

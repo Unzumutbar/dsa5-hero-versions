@@ -29,8 +29,8 @@
     "FieldApHint": "Wird auf die Gesamt-AP der neuen Version aufgeschlagen.",
     "FieldActivate": "Sofort aktivieren",
     "TokenAskTitle": "Platzierte Tokens",
-    "TokenAskText": "Es stehen {count} verknüpfte Token(s) dieses Actors auf Szenen. Sollen sie Bild, Name und Größe der neuen Version übernehmen?",
-    "TokenAskYes": "Tokens aktualisieren",
+    "TokenAskText": "Es stehen {count} verknüpfte Token(s) dieses Actors auf Szenen, davon {here} in der angezeigten Szene. Sollen sie Bild, Name und Größe der neuen Version übernehmen?",
+    "TokenAskYes": "Alle Szenen",
     "TokenAskNo": "Tokens belassen",
     "SyncTitle": "Geteilte Stammdaten",
     "SyncNotes": "Notizen & Biografie",
@@ -60,6 +60,7 @@
     "Propagated": "Steigerungen an {count} Version(en) weitergegeben.",
     "PropagateNothing": "Keine neuen Steigerungen zum Weitergeben.",
     "PropagateDuplicate": "Schon vorhanden und daher nicht erneut hinzugefügt: {list}. Die AP dafür wurden in der späteren Version doppelt gezahlt – bitte von Hand korrigieren.",
+    "TokenAskScene": "Nur diese Szene",
     "Settings": {
       "roleCreate": {
         "Name": "Versionen anlegen und bearbeiten",
@@ -77,8 +78,9 @@
         "Name": "Platzierte Tokens beim Wechsel",
         "Hint": "Was mit bereits platzierten, verknüpften Tokens passiert, wenn die Version gewechselt wird.",
         "Ask": "Jedes Mal fragen",
-        "Always": "Immer aktualisieren",
-        "Never": "Nie aktualisieren"
+        "Always": "Immer, in allen Szenen",
+        "Never": "Nie aktualisieren",
+        "Scene": "Immer, aber nur in der angezeigten Szene"
       }
     }
   }

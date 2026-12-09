@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 – 2026-12-09
+
+- **Tokens nur in der angezeigten Szene aktualisieren**: Die Abfrage beim Versionswechsel bietet neben „Alle Szenen“
+  und „Tokens belassen“ jetzt „Nur diese Szene“. Die Einstellung „Platzierte Tokens beim Wechsel“ kennt dafür die
+  neue Stufe „Immer, aber nur in der angezeigten Szene“; in der API entspricht das `updateTokens: "scene"`.
+
 ## 0.2.1 – 2026-12-09
 
 - **Behoben**: Spieler konnten die Version ihres eigenen Helden nicht wechseln; Foundry meldete, nur Spielleiter
