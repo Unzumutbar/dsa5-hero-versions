@@ -102,6 +102,18 @@ export function describeVersion(actor, version, isActive) {
 /*  Snapshots                                   */
 /* -------------------------------------------- */
 
+/**
+ * Entfernt die Besitzrechte aus Gegenstandsdaten. Eingebettete Gegenstände erben sie vom Actor;
+ * stünden sie im Update, würde Foundry es Spielern verweigern ("nur Spielleiter dürfen Besitzrechte ändern").
+ */
+function withoutOwnership(items) {
+  return (items ?? []).map((item) => {
+    if (!item || !("ownership" in item)) return item;
+    const { ownership, ...rest } = item;
+    return rest;
+  });
+}
+
 function captureSnapshot(actor) {
   const data = actor.toObject();
   const flags = foundry.utils.deepClone(data.flags ?? {});
@@ -111,7 +123,7 @@ function captureSnapshot(actor) {
     img: data.img,
     system: data.system,
     prototypeToken: data.prototypeToken,
-    items: data.items ?? [],
+    items: withoutOwnership(data.items),
     effects: data.effects ?? [],
     flags
   };
@@ -272,6 +284,10 @@ export async function switchVersion(actor, targetId, { updateTokens = false } = 
     const snap = foundry.utils.deepClone(target.snapshot);
     const out = captureSnapshot(actor);
     applySync(state.sync, out.system, snap.system);
+    snap.items = withoutOwnership(snap.items);
+    // Die Steigerungssperre des Bogens ist ein Bedienzustand und kein Teil der Version: Sie bleibt beim
+    // Wechsel, wie sie gerade ist. Sonst zeigte das Schloss im Bogen nach dem Wechsel den falschen Stand.
+    if (out.system?.sheetLocked !== undefined && snap.system) snap.system.sheetLocked = foundry.utils.deepClone(out.system.sheetLocked);
 
     try {
       // 1) Aktuellen Stand sichern. Bis Schritt 3 existieren beide Snapshots, es geht also nichts verloren.

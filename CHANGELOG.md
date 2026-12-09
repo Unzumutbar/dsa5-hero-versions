@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 – 2026-12-09
+
+- **Behoben**: Spieler konnten die Version ihres eigenen Helden nicht wechseln; Foundry meldete, nur Spielleiter
+  dürften Besitzrechte ändern. Ursache waren Besitzrechte in den gespeicherten Gegenstandsdaten. Bereits angelegte
+  Versionen funktionieren ohne weiteres Zutun.
+- **Behoben**: Die Steigerungssperre des Heldenbogens wurde je Version gespeichert. Nach einem Wechsel zeigte das
+  Schloss „entsperrt“, während die Werte gesperrt waren. Die Sperre bleibt beim Wechsel jetzt, wie sie gerade ist.
+
 ## 0.2.0 – 2026-12-06
 
 - **Steigerungen vererben**: Was in einer Version gesteigert wird, wandert automatisch in alle davon abgeleiteten

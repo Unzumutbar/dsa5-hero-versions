@@ -87,8 +87,8 @@ Datenebene.
 - Die Token-Aktualisierung betrifft nur verknüpfte Tokens. Unverknüpfte Tokens behalten ihren Stand.
 - DSA5 leitet Zustände wie Schmerz und Belastung automatisch ab. Nach einem Wechsel entsprechen sie dem Stand der
   Zielversion.
-- Getestet als Spielleiter mit Foundry 14.367 und dsa5 8.1.5. Das Verhalten für Spieler ohne SL-Rechte ist noch
-  nicht geprüft.
+- Die Steigerungssperre des Heldenbogens (Schloss) gehört nicht zur Version; sie bleibt beim Wechsel unverändert.
+- Getestet als Spielleiter und als Spieler mit Foundry 14.367 und dsa5 8.1.5.
 
 ## Makro-API
 
