@@ -370,9 +370,24 @@ export async function switchVersion(actor, targetId, { updateTokens = false, kee
     }
 
     if (updateTokens) await updatePlacedTokens(actor, tokenScope(updateTokens));
+    await refreshDisplays(actor);
     ui.notifications.info(t("Switched", { name: actor.name, label: target.label }));
     return true;
   });
+}
+
+/**
+ * Stößt nach einem Wechsel alle Anzeigen noch einmal an. Während des Wechsels zeichnen sich Bogen und
+ * DSA5-Schnellleiste dutzendfach neu und können dabei auf einem Zwischenstand stehen bleiben; eine letzte,
+ * inhaltlich leere Änderung am Actor lässt sie auf allen verbundenen Rechnern den Endstand zeigen.
+ */
+async function refreshDisplays(actor) {
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await actor.update({ [`flags.${MODULE_ID}.refreshed`]: Date.now() });
+  } catch (err) {
+    console.warn(`${MODULE_ID} | refresh failed`, err);
+  }
 }
 
 const tokenScope = (updateTokens) => ({ currentSceneOnly: updateTokens === "scene", only: Array.isArray(updateTokens) ? updateTokens : null });
@@ -485,6 +500,7 @@ export async function applyLook(actor, { updateTokens = true } = {}) {
       await actor.update({ name: own.name, img: own.img, prototypeToken: own.prototypeToken, [`flags.${MODULE_ID}.versions.${version.id}.look`]: null });
     }
     if (Array.isArray(updateTokens) ? updateTokens.length : updateTokens) await updatePlacedTokens(actor, tokenScope(updateTokens));
+    await refreshDisplays(actor);
     ui.notifications.info(t("LookApplied", { name: actor.name, label: version.label }));
     return true;
   });

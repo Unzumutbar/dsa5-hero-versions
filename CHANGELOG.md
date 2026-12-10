@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 – 2026-12-10
+
+- **Anzeige nach dem Wechsel**: Das Bild in der DSA5-Schnellleiste konnte nach einem Versionswechsel auf dem alten
+  Stand stehen bleiben, bis eine weitere Änderung am Actor kam. Das Modul stößt die Anzeigen am Ende des Wechsels
+  und nach „Aussehen anwenden“ jetzt noch einmal an, auf allen verbundenen Rechnern.
+
 ## 0.6.0 – 2026-12-10
 
 - **Gruppenfenster für die Spielleitung**: Der Knopf „Heldenversionen“ im Akteure-Verzeichnis öffnet eine Übersicht
