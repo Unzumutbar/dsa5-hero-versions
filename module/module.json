@@ -2,10 +2,10 @@
   "id": "dsa5-hero-versions",
   "title": "DSA5 – Heldenversionen",
   "description": "Mehrere Versionen eines Heldenbogens (Porträt, Token, Werte, AP, Inventar) in einem einzigen Actor – z. B. für Zeitsprünge. Jede Version entsteht als Kopie einer frei wählbaren Basis.",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "url": "https://github.com/Unzumutbar/dsa5-hero-versions",
   "manifest": "https://github.com/Unzumutbar/dsa5-hero-versions/releases/latest/download/module.json",
-  "download": "https://github.com/Unzumutbar/dsa5-hero-versions/releases/download/v0.6.1/dsa5-hero-versions.zip",
+  "download": "https://github.com/Unzumutbar/dsa5-hero-versions/releases/download/v0.7.0/dsa5-hero-versions.zip",
   "license": "MIT",
   "compatibility": {
     "minimum": "14",

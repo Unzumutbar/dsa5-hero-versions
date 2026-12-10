@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 – 2026-12-10
+
+- **Persönliche Vorgabe für Tokens und Porträt**: Jeder Nutzer kann in den Einstellungen wählen, dass beim
+  Versionswechsel ohne Rückfrage ersetzt wird, in allen Szenen oder nur in der angezeigten. Das wirkt nur, soweit die
+  Spielleitung der Rolle den jeweiligen Knopf der Token-Abfrage erlaubt.
+
 ## 0.6.1 – 2026-12-10
 
 - **Anzeige nach dem Wechsel**: Das Bild in der DSA5-Schnellleiste konnte nach einem Versionswechsel auf dem alten

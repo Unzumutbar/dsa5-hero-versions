@@ -34,6 +34,8 @@ eingefroren, bis man zu ihnen wechselt.
   wendet ihr eigenes Aussehen später an. Stehen keine verknüpften Tokens auf Szenen, wechselt das Aussehen sofort; mit der Einstellung „Aussehen
   wechselt mit: Nur für berechtigte Rollen“ bleibt es auch dann stehen. Der Versionsknopf im Heldenbogen ist
   eingefärbt, solange noch ein fremdes Aussehen gezeigt wird.
+- **Persönliche Vorgabe**: Unter „Meine Vorgabe: Tokens und Porträt beim Wechsel“ stellt jeder Nutzer für sich ein,
+  dass ohne Rückfrage ersetzt wird. Das gilt nur, soweit die Rollen-Einstellungen der Spielleitung es erlauben.
 - **Tokens einzeln auswählen**: „Auswählen …“ in der Token-Abfrage listet alle platzierten Tokens nach Szene.
   Tokens, die später noch ein anderes Bild zeigen, markiert die Verwaltung als abweichend; der Masken-Knopf
   gleicht sie an.

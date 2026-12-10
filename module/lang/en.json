@@ -143,6 +143,13 @@
         "Hint": "When name, portrait and prototype token change with the version. \"Only for permitted roles\" keeps the look for everyone who may not see either token button, even if no tokens are placed; the GM then applies it with the mask button.",
         "Tokens": "When tokens are replaced (or none are placed)",
         "Role": "Only for permitted roles"
+      },
+      "myTokenUpdate": {
+        "Name": "My default: tokens and portrait when switching",
+        "Hint": "Personal setting for this browser. Replaces tokens, name and portrait when switching versions without asking. Only takes effect if the GM allows your role the matching button of the token prompt and \"Placed tokens when switching\" is set to \"Ask every time\". If you may only use \"This scene only\", only that scene is updated.",
+        "Ask": "Ask every time",
+        "All": "Always update, in all scenes",
+        "Scene": "Always update, in the viewed scene only"
       }
     }
   }

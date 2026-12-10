@@ -143,6 +143,13 @@
         "Hint": "Wann Name, Porträt und Prototyp-Token beim Versionswechsel mitwechseln. „Nur für berechtigte Rollen“ lässt das Aussehen bei allen stehen, die keinen der beiden Token-Knöpfe sehen dürfen, auch wenn keine Tokens platziert sind; die Spielleitung wendet es dann über den Masken-Knopf an.",
         "Tokens": "Wenn Tokens ersetzt werden (oder keine platziert sind)",
         "Role": "Nur für berechtigte Rollen"
+      },
+      "myTokenUpdate": {
+        "Name": "Meine Vorgabe: Tokens und Porträt beim Wechsel",
+        "Hint": "Persönliche Einstellung für diesen Browser. Ersetzt Tokens, Name und Porträt beim Versionswechsel ohne Rückfrage. Wirkt nur, wenn die Spielleitung deiner Rolle den jeweiligen Knopf der Token-Abfrage erlaubt und „Platzierte Tokens beim Wechsel“ auf „Jedes Mal fragen“ steht. Darfst du nur „Nur diese Szene“, wird nur dort ersetzt.",
+        "Ask": "Jedes Mal fragen",
+        "All": "Immer aktualisieren, in allen Szenen",
+        "Scene": "Immer aktualisieren, nur in der angezeigten Szene"
       }
     }
   }

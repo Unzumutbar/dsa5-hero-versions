@@ -190,6 +190,10 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
     if (mode === "scene") return here ? "scene" : false;
     const mayAll = game.user.role >= game.settings.get(MODULE_ID, "roleTokenAll");
     const mayScene = game.user.role >= game.settings.get(MODULE_ID, "roleTokenScene");
+    // Persönliche Vorgabe: ohne Rückfrage ersetzen, soweit die eigene Rolle den jeweiligen Knopf sehen darf.
+    const mine = game.settings.get(MODULE_ID, "myTokenUpdate");
+    if (mine === "all" && mayAll) return true;
+    if (mine !== "ask" && mayScene) return "scene";
     const allButton = mayAll ? [{ action: "yes", label: t("TokenAskYes"), icon: "fa-solid fa-check", default: true }] : [];
     const sceneButton = mayScene && here ? [{ action: "scene", label: t("TokenAskScene"), icon: "fa-solid fa-map", default: !mayAll }] : [];
 

@@ -38,6 +38,17 @@ Hooks.once("init", () => {
     default: "ask"
   });
 
+  // Persönliche Einstellung jedes Nutzers; wirkt nur, soweit die Rollen-Einstellungen oben es erlauben.
+  game.settings.register(MODULE_ID, "myTokenUpdate", {
+    name: "DHV.Settings.myTokenUpdate.Name",
+    hint: "DHV.Settings.myTokenUpdate.Hint",
+    scope: "client",
+    config: true,
+    type: String,
+    choices: { ask: "DHV.Settings.myTokenUpdate.Ask", all: "DHV.Settings.myTokenUpdate.All", scene: "DHV.Settings.myTokenUpdate.Scene" },
+    default: "ask"
+  });
+
   game.settings.register(MODULE_ID, "lookMode", {
     name: "DHV.Settings.lookMode.Name",
     hint: "DHV.Settings.lookMode.Hint",
