@@ -90,7 +90,7 @@ export function getTree(actor) {
 /** Anzeigedaten (Name, Bild, AP) einer Version – live für die aktive, sonst aus dem Snapshot. */
 export function describeVersion(actor, version, isActive) {
   const src = isActive || !version.snapshot
-    ? { name: actor.name, img: actor.img, system: actor.system, token: actor.prototypeToken?.texture?.src }
+    ? { name: actor.name, img: version.look?.img ?? actor.img, system: actor.system, token: (version.look?.prototypeToken ?? actor.prototypeToken)?.texture?.src }
     : { name: version.snapshot.name, img: version.snapshot.img, system: version.snapshot.system, token: version.snapshot.prototypeToken?.texture?.src };
   const ap = foundry.utils.getProperty(src.system ?? {}, AP_PATH);
   const spent = foundry.utils.getProperty(src.system ?? {}, AP_SPENT_PATH);
@@ -127,6 +127,25 @@ function captureSnapshot(actor) {
     effects: data.effects ?? [],
     flags
   };
+}
+
+const sameData = (a, b) => foundry.utils.isEmpty(foundry.utils.diffObject(a ?? {}, b ?? {})) && foundry.utils.isEmpty(foundry.utils.diffObject(b ?? {}, a ?? {}));
+
+/**
+ * Stand der aktiven Version mit ihrem EIGENEN Aussehen.
+ *
+ * Wurde beim Wechsel das Aussehen (Porträt, Prototyp-Token) der vorherigen Version stehen gelassen,
+ * trägt der Actor ein fremdes Aussehen; das eigene liegt dann in `version.look`. Hat jemand Porträt
+ * oder Token seitdem selbst geändert, gilt diese Änderung als neues eigenes Aussehen.
+ */
+function captureOwnSnapshot(actor, version) {
+  const snapshot = captureSnapshot(actor);
+  const look = version?.look;
+  if (look) {
+    if (snapshot.img === look.shown?.img) snapshot.img = look.img;
+    if (sameData(snapshot.prototypeToken, look.shown?.prototypeToken)) snapshot.prototypeToken = foundry.utils.deepClone(look.prototypeToken);
+  }
+  return snapshot;
 }
 
 /** Übernimmt geteilte Stammdaten aus der gerade aktiven Version in die Zielversion. */
@@ -240,7 +259,7 @@ const ActorBase = () => foundry.documents?.Actor ?? Actor;
  * @param {Actor} actor
  * @param {{label: string, note?: string, baseId?: string, apBonus?: number, inherit?: boolean, activate?: boolean, updateTokens?: boolean}} options
  */
-export async function createVersion(actor, { label, note = "", baseId, apBonus = 0, inherit = true, activate = false, updateTokens = false } = {}) {
+export async function createVersion(actor, { label, note = "", baseId, apBonus = 0, inherit = true, activate = false, updateTokens = false, keepLook = false } = {}) {
   if (!can("create", actor)) return void ui.notifications.warn(t("NoPermission"));
   const id = await withLock(actor, async () => {
     await ensureState(actor);
@@ -249,7 +268,7 @@ export async function createVersion(actor, { label, note = "", baseId, apBonus =
     const state = getState(actor);
     baseId = baseId && state.versions[baseId] ? baseId : state.activeId;
     const base = state.versions[baseId];
-    const snapshot = baseId === state.activeId || !base.snapshot ? captureSnapshot(actor) : foundry.utils.deepClone(base.snapshot);
+    const snapshot = baseId === state.activeId || !base.snapshot ? captureOwnSnapshot(actor, base) : foundry.utils.deepClone(base.snapshot);
     apBonus = Number(apBonus) || 0;
     if (apBonus && Number.isFinite(foundry.utils.getProperty(snapshot.system, AP_PATH))) {
       foundry.utils.setProperty(snapshot.system, AP_PATH, foundry.utils.getProperty(snapshot.system, AP_PATH) + apBonus);
@@ -259,15 +278,17 @@ export async function createVersion(actor, { label, note = "", baseId, apBonus =
     await actor.update({ [`flags.${MODULE_ID}.versions.${newId}`]: version });
     return newId;
   });
-  if (id && activate) await switchVersion(actor, id, { updateTokens });
+  if (id && activate) await switchVersion(actor, id, { updateTokens, keepLook });
   return id;
 }
 
 /**
  * Wechselt die aktive Version: sichert den aktuellen Stand und spielt den Snapshot der Zielversion ein.
  */
-export async function switchVersion(actor, targetId, { updateTokens = false } = {}) {
+export async function switchVersion(actor, targetId, { updateTokens = false, keepLook = false } = {}) {
   // updateTokens: true = alle Szenen, "scene" = nur die angezeigte Szene, false = Tokens belassen
+  // keepLook: Porträt und Prototyp-Token bleiben, wie sie gerade sind; das Aussehen der Zielversion
+  //           wird vorgemerkt und lässt sich später mit applyLook() anwenden.
   if (!can("switch", actor)) return void ui.notifications.warn(t("NoPermission"));
   return withLock(actor, async () => {
     await ensureState(actor);
@@ -283,8 +304,15 @@ export async function switchVersion(actor, targetId, { updateTokens = false } = 
     }
     const fromId = state.activeId;
     const snap = foundry.utils.deepClone(target.snapshot);
-    const out = captureSnapshot(actor);
+    const shown = captureSnapshot(actor);
+    const out = captureOwnSnapshot(actor, state.versions[fromId]);
     applySync(state.sync, out.system, snap.system);
+    let look = null;
+    if (keepLook && !updateTokens && (snap.img !== shown.img || !sameData(snap.prototypeToken, shown.prototypeToken))) {
+      look = { img: snap.img, prototypeToken: snap.prototypeToken, shown: { img: shown.img, prototypeToken: shown.prototypeToken } };
+      snap.img = shown.img;
+      snap.prototypeToken = foundry.utils.deepClone(shown.prototypeToken);
+    }
     snap.items = withoutOwnership(snap.items);
     // Die Steigerungssperre des Bogens ist ein Bedienzustand und kein Teil der Version: Sie bleibt beim
     // Wechsel, wie sie gerade ist. Sonst zeigte das Schloss im Bogen nach dem Wechsel den falschen Stand.
@@ -294,7 +322,7 @@ export async function switchVersion(actor, targetId, { updateTokens = false } = 
       // 1) Aktuellen Stand sichern. Bis Schritt 3 existieren beide Snapshots, es geht also nichts verloren.
       const outPath = `flags.${MODULE_ID}.versions.${fromId}.snapshot`;
       if (state.versions[fromId].snapshot) await actor.update({ [outPath]: null }, { render: false });
-      await actor.update({ [outPath]: out, [`flags.${MODULE_ID}.switching`]: targetId }, { render: false });
+      await actor.update({ [outPath]: out, [`flags.${MODULE_ID}.versions.${fromId}.look`]: null, [`flags.${MODULE_ID}.switching`]: targetId }, { render: false });
 
       // 2) Alles in EINEM Update einspielen: Kerndaten, Gegenstände und Effekte der Zielversion
       //    (vorhandene IDs werden überschrieben, fehlende angelegt) und Zielversion als aktiv markieren.
@@ -310,7 +338,7 @@ export async function switchVersion(actor, targetId, { updateTokens = false } = 
         effects: snap.effects,
         flags: {
           ...(snap.flags ?? {}),
-          [MODULE_ID]: { activeId: targetId, switching: null, versions: { [targetId]: { snapshot: null } } }
+          [MODULE_ID]: { activeId: targetId, switching: null, versions: { [targetId]: { snapshot: null, look } } }
         }
       });
 
@@ -377,6 +405,40 @@ export async function updatePlacedTokens(actor, { currentSceneOnly = false } = {
   }
 }
 
+/** Ob die aktive Version noch das Aussehen einer anderen Version trägt. */
+export function hasPendingLook(actor) {
+  const state = getState(actor);
+  return !!state.versions[state.activeId]?.look;
+}
+
+/** Wer das Aussehen ändern darf: alle, die mindestens einen der beiden Token-Knöpfe sehen. */
+export function canChangeLook(actor) {
+  if (!actor?.isOwner) return false;
+  return game.user.role >= Math.min(game.settings.get(MODULE_ID, "roleTokenAll"), game.settings.get(MODULE_ID, "roleTokenScene"));
+}
+
+/**
+ * Wendet das vorgemerkte Aussehen der aktiven Version an (Porträt und Prototyp-Token) und
+ * aktualisiert auf Wunsch die platzierten Tokens.
+ * @param {Actor} actor
+ * @param {{updateTokens?: boolean|"scene"}} [options]
+ */
+export async function applyLook(actor, { updateTokens = true } = {}) {
+  if (!canChangeLook(actor)) return void ui.notifications.warn(t("NoPermission"));
+  return withLock(actor, async () => {
+    const state = getState(actor);
+    const version = state.versions[state.activeId];
+    if (!state.persisted || !version) return false;
+    if (version.look) {
+      const own = captureOwnSnapshot(actor, version);
+      await actor.update({ img: own.img, prototypeToken: own.prototypeToken, [`flags.${MODULE_ID}.versions.${version.id}.look`]: null });
+    }
+    if (updateTokens) await updatePlacedTokens(actor, { currentSceneOnly: updateTokens === "scene" });
+    ui.notifications.info(t("LookApplied", { name: actor.name, label: version.label }));
+    return true;
+  });
+}
+
 /** Ändert Bezeichnung und Zeitangabe einer Version. */
 export async function editVersion(actor, id, { label, note }) {
   if (!can("create", actor)) return void ui.notifications.warn(t("NoPermission"));
@@ -422,7 +484,7 @@ export async function extractVersion(actor, id) {
   const state = getState(actor);
   const version = state.versions[id];
   if (!version) return null;
-  const snap = id === state.activeId || !version.snapshot ? captureSnapshot(actor) : foundry.utils.deepClone(version.snapshot);
+  const snap = id === state.activeId || !version.snapshot ? captureOwnSnapshot(actor, version) : foundry.utils.deepClone(version.snapshot);
   const data = {
     name: `${snap.name} (${version.label})`,
     type: actor.type,

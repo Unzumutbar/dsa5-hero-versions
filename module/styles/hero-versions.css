@@ -144,3 +144,7 @@ body.dsa5-immersive .dhv-manager .window-content .dhv-overdrawn {
 .dhv-manager .dhv-badge.dhv-independent {
   background: #6b6b6b;
 }
+
+.dhv-manager .dhv-badge.dhv-look {
+  background: #8a6d1d;
+}

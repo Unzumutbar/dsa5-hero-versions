@@ -8,6 +8,7 @@
           <strong>{{label}}</strong>
           {{#if note}}<span class="dhv-note">{{note}}</span>{{/if}}
           {{#if isActive}}<span class="dhv-badge">{{localize "DHV.Active"}}</span>{{/if}}
+          {{#if lookPending}}<span class="dhv-badge dhv-look" data-tooltip="DHV.LookPendingHint">{{localize "DHV.LookPending"}}</span>{{/if}}
           {{#if hasParent}}{{#unless inherits}}<span class="dhv-badge dhv-independent">{{localize "DHV.Independent"}}</span>{{/unless}}{{/if}}
         </div>
         <div class="dhv-meta">
@@ -19,6 +20,7 @@
         </div>
       </div>
       <div class="dhv-controls">
+        {{#if lookPending}}{{#if @root.canLook}}<button type="button" data-action="applyLook" data-tooltip="DHV.LookApplyHint"><i class="fa-solid fa-masks-theater"></i></button>{{/if}}{{/if}}
         {{#if canSwitch}}<button type="button" data-action="switch" data-version-id="{{id}}" data-tooltip="DHV.Switch"><i class="fa-solid fa-right-left"></i></button>{{/if}}
         {{#if @root.canCreate}}
         <button type="button" data-action="create" data-version-id="{{id}}" data-tooltip="DHV.CreateFrom"><i class="fa-solid fa-code-branch"></i></button>

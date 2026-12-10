@@ -27,7 +27,8 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
       extract: VersionManager.#onExtract,
       sync: VersionManager.#onSync,
       inherit: VersionManager.#onInherit,
-      propagate: VersionManager.#onPropagate
+      propagate: VersionManager.#onPropagate,
+      applyLook: VersionManager.#onApplyLook
     }
   };
 
@@ -71,6 +72,7 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
         created: version.createdAt ? new Date(version.createdAt).toLocaleDateString(game.i18n.lang) : null,
         hasFree: info.free !== null,
         overdrawn: info.free !== null && info.free < 0,
+        lookPending: isActive && !!version.look,
         hasParent: !!parent,
         inherits: !!parent && version.inherit !== false,
         canSwitch: canSwitch && !isActive,
@@ -78,7 +80,7 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
       };
     });
     const hasHeirs = rows.some((row) => row.inherits);
-    return { rows, sync: state.sync, canCreate, canPropagate: canSwitch && hasHeirs, canExtract: canCreate && game.user.can("ACTOR_CREATE"), activeId: state.activeId };
+    return { rows, sync: state.sync, canCreate, canLook: V.canChangeLook(actor), canPropagate: canSwitch && hasHeirs, canExtract: canCreate && game.user.can("ACTOR_CREATE"), activeId: state.activeId };
   }
 
   _onFirstRender(context, options) {
@@ -115,22 +117,22 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
       rejectClose: false
     });
     if (!data) return;
-    let updateTokens = false;
+    let look = { tokens: false, keepLook: false };
     if (data.activate) {
       const choice = await VersionManager.#askTokens(actor, { confirmPlain: false });
       if (choice === null) data.activate = false;
-      else updateTokens = choice;
+      else look = choice;
     }
-    await V.createVersion(actor, { ...data, updateTokens });
+    await V.createVersion(actor, { ...data, updateTokens: look.tokens, keepLook: look.keepLook });
     this.render();
   }
 
   static async #onSwitch(event, target) {
     const actor = this.actor;
     const label = V.getState(actor).versions[target.dataset.versionId]?.label ?? "";
-    const updateTokens = await VersionManager.#askTokens(actor, { label });
-    if (updateTokens === null) return;
-    await V.switchVersion(actor, target.dataset.versionId, { updateTokens });
+    const choice = await VersionManager.#askTokens(actor, { label });
+    if (choice === null) return;
+    await V.switchVersion(actor, target.dataset.versionId, { updateTokens: choice.tokens, keepLook: choice.keepLook });
     this.render();
   }
 
@@ -141,9 +143,19 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
    * @param {Actor} actor
    * @param {{label?: string, confirmPlain?: boolean}} [options]  confirmPlain: false überspringt die
    *   reine Wechsel-Bestätigung (z. B. wenn "Sofort aktivieren" schon angehakt wurde)
-   * @returns {Promise<boolean|"scene"|null>} true = alle Szenen, "scene" = nur die angezeigte, null = Abbruch
+   * Das Aussehen (Porträt, Prototyp-Token) wechselt nur mit, wenn auch Tokens ersetzt werden.
+   * @returns {Promise<{tokens: boolean|"scene", keepLook: boolean}|null>} tokens: true = alle Szenen,
+   *   "scene" = nur die angezeigte; keepLook: Aussehen bleibt stehen; null = Abbruch
    */
-  static async #askTokens(actor, { label = "", confirmPlain = true } = {}) {
+  static async #askTokens(actor, options = {}) {
+    const mode = game.settings.get(MODULE_ID, "tokenUpdate");
+    // Ohne platzierte Tokens oder wenn Tokens nie angefasst werden, gibt es nichts abzugleichen.
+    if (mode === "never" || !V.getLinkedTokens(actor).length) return { tokens: false, keepLook: false };
+    const tokens = await VersionManager.#chooseTokens(actor, options);
+    return tokens === null ? null : { tokens, keepLook: tokens === false };
+  }
+
+  static async #chooseTokens(actor, { label = "", confirmPlain = true } = {}) {
     const mode = game.settings.get(MODULE_ID, "tokenUpdate");
     if (mode === "never") return false;
     const count = V.getLinkedTokens(actor).length;
@@ -233,6 +245,29 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onPropagate() {
     await V.propagate(this.actor);
+    this.render();
+  }
+
+  /** Wendet das vorgemerkte Aussehen der aktiven Version an und ersetzt dabei die Tokens. */
+  static async #onApplyLook() {
+    const actor = this.actor;
+    const count = V.getLinkedTokens(actor).length;
+    const here = V.getLinkedTokens(actor, { currentSceneOnly: true }).length;
+    const mayAll = game.user.role >= game.settings.get(MODULE_ID, "roleTokenAll");
+    const mayScene = game.user.role >= game.settings.get(MODULE_ID, "roleTokenScene");
+    const buttons = [];
+    if (!count) buttons.push({ action: "plain", label: t("LookApply"), icon: "fa-solid fa-check", default: true });
+    if (count && mayAll) buttons.push({ action: "all", label: t("TokenAskYes"), icon: "fa-solid fa-check", default: true });
+    if (count && mayScene && here) buttons.push({ action: "scene", label: t("TokenAskScene"), icon: "fa-solid fa-map", default: !mayAll });
+    if (!buttons.length) return void ui.notifications.warn(t("LookNoTokensHere"));
+    const choice = await DialogV2.wait({
+      window: { title: t("LookApplyTitle"), icon: "fa-solid fa-masks-theater" },
+      content: `<p>${count ? t("LookApplyText", { count, here }) : t("LookApplyTextPlain")}</p>`,
+      buttons: [...buttons, { action: "cancel", label: t("Cancel") }],
+      rejectClose: false
+    });
+    if (!choice || choice === "cancel") return;
+    await V.applyLook(actor, { updateTokens: choice === "all" ? true : choice === "scene" ? "scene" : false });
     this.render();
   }
 

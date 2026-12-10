@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 – 2026-12-10
+
+- **Behoben: Porträt wechselte trotz „Tokens belassen“**: Werden beim Versionswechsel keine Tokens ersetzt, bleiben
+  jetzt auch Porträt und Prototyp-Token stehen. Das gilt ebenso für die schlichte Abfrage „Wechseln“/„Abbrechen“.
+- **Aussehen nachträglich anwenden**: Die Version behält ihr eigenes Aussehen im Hintergrund. Die Verwaltung markiert
+  sie mit „Altes Aussehen“; über den Masken-Knopf lassen sich Porträt und Token später anwenden, wahlweise auf allen
+  Szenen oder nur in der angezeigten. Den Knopf sieht, wer mindestens einen der beiden Token-Knöpfe sehen darf.
+- API: `switchVersion(actor, id, {keepLook: true})`, `applyLook(actor, {updateTokens})`, `hasPendingLook(actor)`.
+
 ## 0.4.0 – 2026-12-10
 
 - **Rollen für die Token-Knöpfe**: Zwei neue Einstellungen legen fest, ab welcher Rolle jemand beim Versionswechsel
