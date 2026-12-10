@@ -29,9 +29,17 @@ eingefroren, bis man zu ihnen wechselt.
 - **Wechseln**: Der aktuelle Stand wird gesichert und die Zielversion eingespielt. Stehen verknüpfte Tokens des
   Actors auf Szenen, fragt das Modul, ob sie Bild, Name und Größe übernehmen sollen: auf allen Szenen, nur in der
   angezeigten Szene oder gar nicht.
-- **Aussehen**: Porträt und Prototyp-Token wechseln nur mit, wenn auch Tokens ersetzt werden. Bleiben die Tokens,
-  bleibt auch das Porträt; die Version ist dann mit „Altes Aussehen“ markiert, und der Masken-Knopf in ihrer Zeile
-  wendet ihr eigenes Aussehen später an. Stehen keine verknüpften Tokens auf Szenen, wechselt das Aussehen sofort.
+- **Aussehen**: Name, Porträt und Prototyp-Token wechseln nur mit, wenn auch Tokens ersetzt werden. Bleiben die
+  Tokens, bleiben auch Name und Porträt; die Version ist dann mit „Altes Aussehen“ markiert, und der Masken-Knopf in ihrer Zeile
+  wendet ihr eigenes Aussehen später an. Stehen keine verknüpften Tokens auf Szenen, wechselt das Aussehen sofort; mit der Einstellung „Aussehen
+  wechselt mit: Nur für berechtigte Rollen“ bleibt es auch dann stehen. Der Versionsknopf im Heldenbogen ist
+  eingefärbt, solange noch ein fremdes Aussehen gezeigt wird.
+- **Tokens einzeln auswählen**: „Auswählen …“ in der Token-Abfrage listet alle platzierten Tokens nach Szene.
+  Tokens, die später noch ein anderes Bild zeigen, markiert die Verwaltung als abweichend; der Masken-Knopf
+  gleicht sie an.
+- **Gruppenfenster**: Der Knopf „Heldenversionen“ im Akteure-Verzeichnis (nur Spielleitung) zeigt alle
+  Spielerhelden. Von dort: Version für alle anlegen, alle auf die Version mit derselben Bezeichnung umstellen,
+  Aussehen für alle anwenden. Die Versionen müssen dafür bei allen Helden gleich heißen.
 - **Stammbaum**: Die Liste ist nach Abstammung eingerückt und nennt Basis, AP und Anlagedatum jeder Version.
 - **Herausziehen**: Kopiert eine Version als eigenständigen Actor, falls zwei Versionen gleichzeitig auftreten sollen.
 - **Löschen**: Entfernt eine inaktive Version. Davon abgeleitete Versionen hängen danach an deren Basis.
@@ -110,6 +118,7 @@ await api.switchVersion(actor, id, {updateTokens: true});   // true = alle Szene
 api.getTree(actor);                                // Versionen in Stammbaum-Reihenfolge
 await api.switchVersion(actor, id, {keepLook: true});      // Werte wechseln, Porträt und Token bleiben
 await api.applyLook(actor, {updateTokens: "scene"});       // vorgemerktes Aussehen später anwenden
+api.openGroup();                                           // Gruppenfenster (nur Spielleitung)
 await api.propagate(actor);                        // Steigerungen der aktiven Version weitergeben
 await api.setInherit(actor, id, false);            // Version von ihrer Basis abkoppeln
 ```

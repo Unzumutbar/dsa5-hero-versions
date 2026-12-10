@@ -23,7 +23,7 @@ for (const file of [...manifest.esmodules, ...manifest.styles, ...manifest.langu
   }
 }
 
-const sources = [...scripts.map((f) => read(`scripts/${f}`)), read("templates/manager.hbs")].join("\n");
+const sources = [...scripts.map((f) => read(`scripts/${f}`)), ...readdirSync(path.join(root, "templates")).map((f) => read(`templates/${f}`))].join("\n");
 const keys = new Set();
 for (const match of sources.matchAll(/DHV\.([A-Za-z]+(?:\.[A-Za-z]+)*)/g)) keys.add(match[1]);
 for (const match of sources.matchAll(/\bt\("([A-Za-z]+)"/g)) keys.add(match[1]);

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6.0 – 2026-12-10
+
+- **Gruppenfenster für die Spielleitung**: Der Knopf „Heldenversionen“ im Akteure-Verzeichnis öffnet eine Übersicht
+  aller Spielerhelden. Von dort lässt sich eine Version für alle anlegen (Bezeichnung, AP-Zuschlag, Basis), alle
+  Helden auf die Version mit derselben Bezeichnung umstellen und das Aussehen für alle anwenden. Helden ohne
+  passende Version werden übersprungen und gemeldet.
+- **Tokens einzeln auswählen**: Die Token-Abfrage hat einen Knopf „Auswählen …“ mit einer Liste aller platzierten
+  Tokens, gruppiert nach Szene. Er erscheint für alle, die „Alle Szenen“ sehen dürfen.
+- **Abweichende Tokens**: Zeigen platzierte Tokens noch ein anderes Bild als die aktive Version, etwa nach „Nur diese
+  Szene“, markiert die Verwaltung das; der Masken-Knopf gleicht sie an.
+- **Hinweis im Heldenbogen**: Zeigt der Bogen noch das Aussehen einer anderen Version, ist der Versionsknopf in der
+  Titelleiste eingefärbt und nennt im Tooltip, von welcher Version das Aussehen stammt.
+- **Neue Einstellung „Aussehen wechselt mit“**: Mit „Nur für berechtigte Rollen“ bleibt das Aussehen bei allen stehen,
+  die keinen Token-Knopf sehen dürfen, auch wenn keine Tokens platziert sind.
+- **Behoben**: Der Name des Helden wechselte beim Versionswechsel immer mit, auch wenn Porträt und Tokens stehen
+  blieben. Er gehört jetzt zum Aussehen.
+- API: `openGroup()`, `lookInfo(actor)`, `getStaleTokens(actor)`, `findVersionByLabel(actor, label)`;
+  `updateTokens` nimmt auch eine Liste von Token-UUIDs.
+
+## 0.5.1 – nicht veröffentlicht, in 0.6.0 enthalten
+
+- **Behoben**: Der Name des Helden wechselte beim Versionswechsel immer mit, auch wenn Porträt und Tokens stehen
+  blieben. Er gehört jetzt zum Aussehen und wechselt nur, wenn Tokens ersetzt werden oder das Aussehen über den
+  Masken-Knopf angewendet wird.
+
 ## 0.5.0 – 2026-12-10
 
 - **Behoben: Porträt wechselte trotz „Tokens belassen“**: Werden beim Versionswechsel keine Tokens ersetzt, bleiben

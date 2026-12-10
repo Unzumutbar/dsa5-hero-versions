@@ -1,5 +1,6 @@
 import * as V from "./versions.js";
 import { VersionManager } from "./manager.js";
+import { GroupManager } from "./group.js";
 
 const MODULE_ID = V.MODULE_ID;
 const ICON = "fa-solid fa-clock-rotate-left";
@@ -37,6 +38,16 @@ Hooks.once("init", () => {
     default: "ask"
   });
 
+  game.settings.register(MODULE_ID, "lookMode", {
+    name: "DHV.Settings.lookMode.Name",
+    hint: "DHV.Settings.lookMode.Hint",
+    scope: "world",
+    config: true,
+    type: String,
+    choices: { tokens: "DHV.Settings.lookMode.Tokens", role: "DHV.Settings.lookMode.Role" },
+    default: "tokens"
+  });
+
   game.modules.get(MODULE_ID).api = {
     open: (actor) => VersionManager.open(actor),
     getState: V.getState,
@@ -50,7 +61,11 @@ Hooks.once("init", () => {
     propagate: V.propagate,
     setInherit: V.setInherit,
     applyLook: V.applyLook,
-    hasPendingLook: V.hasPendingLook
+    hasPendingLook: V.hasPendingLook,
+    lookInfo: V.lookInfo,
+    getStaleTokens: V.getStaleTokens,
+    findVersionByLabel: V.findVersionByLabel,
+    openGroup: () => GroupManager.open()
   };
 });
 
@@ -81,8 +96,13 @@ Hooks.on("renderActorSheetV2", (app, element) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "header-control dhv-header-button";
-    button.dataset.tooltip = game.i18n.localize("DHV.Versions");
-    button.innerHTML = `<i class="${ICON}"></i>${count > 1 ? `<span>${foundry.utils.escapeHTML(state.versions[state.activeId].label)}</span>` : ""}`;
+    // Zeigt der Bogen noch das Aussehen einer anderen Version, weist der Knopf darauf hin.
+    const look = V.lookInfo(actor);
+    button.classList.toggle("dhv-look-pending", look.pending);
+    button.dataset.tooltip = look.pending
+      ? game.i18n.format(look.fromLabel ? "DHV.LookShownFrom" : "DHV.LookShownOther", { label: look.fromLabel ?? "" })
+      : game.i18n.localize("DHV.Versions");
+    button.innerHTML = `<i class="${ICON}"></i>${count > 1 ? `<span>${foundry.utils.escapeHTML(state.versions[state.activeId].label)}</span>` : ""}${look.pending ? '<i class="fa-solid fa-masks-theater"></i>' : ""}`;
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -93,6 +113,27 @@ Hooks.on("renderActorSheetV2", (app, element) => {
     else root.append(button);
   } catch (err) {
     console.warn(`${MODULE_ID} | header button failed`, err);
+  }
+});
+
+/* -------------------------------------------- */
+/*  Akteure-Verzeichnis: Gruppenfenster (nur Spielleitung) */
+/* -------------------------------------------- */
+
+Hooks.on("renderActorDirectory", (app, html) => {
+  try {
+    const root = html instanceof HTMLElement ? html : (html?.[0] ?? app.element);
+    if (!game.user.isGM || !root || root.querySelector(".dhv-group-button")) return;
+    const anchor = root.querySelector(".header-actions") ?? root.querySelector(".directory-header");
+    if (!anchor) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "dhv-group-button";
+    button.innerHTML = `<i class="fa-solid fa-users-rectangle"></i> <span>${game.i18n.localize("DHV.GroupButton")}</span>`;
+    button.addEventListener("click", () => GroupManager.open());
+    anchor.append(button);
+  } catch (err) {
+    console.warn(`${MODULE_ID} | group button failed`, err);
   }
 });
 

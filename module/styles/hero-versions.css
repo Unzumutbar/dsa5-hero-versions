@@ -148,3 +148,55 @@ body.dsa5-immersive .dhv-manager .window-content .dhv-overdrawn {
 .dhv-manager .dhv-badge.dhv-look {
   background: #8a6d1d;
 }
+
+.window-header .dhv-header-button.dhv-look-pending {
+  color: #e0b84a;
+}
+
+.dhv-manager .dhv-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.dhv-manager .dhv-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.15rem 0;
+}
+
+.dhv-manager .dhv-pick-row img {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  object-fit: contain;
+  border: none;
+}
+
+.dhv-group .dhv-row > input[type="checkbox"] {
+  flex: none;
+}
+
+.dhv-group .dhv-group-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.dhv-group .dhv-group-buttons {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.dhv-group .dhv-group-buttons button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.directory .dhv-group-button {
+  flex: 1 1 100%;
+}

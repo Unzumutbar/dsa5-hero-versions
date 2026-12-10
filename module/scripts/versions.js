@@ -90,7 +90,7 @@ export function getTree(actor) {
 /** Anzeigedaten (Name, Bild, AP) einer Version – live für die aktive, sonst aus dem Snapshot. */
 export function describeVersion(actor, version, isActive) {
   const src = isActive || !version.snapshot
-    ? { name: actor.name, img: version.look?.img ?? actor.img, system: actor.system, token: (version.look?.prototypeToken ?? actor.prototypeToken)?.texture?.src }
+    ? { name: version.look?.name ?? actor.name, img: version.look?.img ?? actor.img, system: actor.system, token: (version.look?.prototypeToken ?? actor.prototypeToken)?.texture?.src }
     : { name: version.snapshot.name, img: version.snapshot.img, system: version.snapshot.system, token: version.snapshot.prototypeToken?.texture?.src };
   const ap = foundry.utils.getProperty(src.system ?? {}, AP_PATH);
   const spent = foundry.utils.getProperty(src.system ?? {}, AP_SPENT_PATH);
@@ -134,7 +134,7 @@ const sameData = (a, b) => foundry.utils.isEmpty(foundry.utils.diffObject(a ?? {
 /**
  * Stand der aktiven Version mit ihrem EIGENEN Aussehen.
  *
- * Wurde beim Wechsel das Aussehen (Porträt, Prototyp-Token) der vorherigen Version stehen gelassen,
+ * Wurde beim Wechsel das Aussehen (Name, Porträt, Prototyp-Token) der vorherigen Version stehen gelassen,
  * trägt der Actor ein fremdes Aussehen; das eigene liegt dann in `version.look`. Hat jemand Porträt
  * oder Token seitdem selbst geändert, gilt diese Änderung als neues eigenes Aussehen.
  */
@@ -142,6 +142,7 @@ function captureOwnSnapshot(actor, version) {
   const snapshot = captureSnapshot(actor);
   const look = version?.look;
   if (look) {
+    if (typeof look.name === "string" && snapshot.name === look.shown?.name) snapshot.name = look.name;
     if (snapshot.img === look.shown?.img) snapshot.img = look.img;
     if (sameData(snapshot.prototypeToken, look.shown?.prototypeToken)) snapshot.prototypeToken = foundry.utils.deepClone(look.prototypeToken);
   }
@@ -286,10 +287,16 @@ export async function createVersion(actor, { label, note = "", baseId, apBonus =
  * Wechselt die aktive Version: sichert den aktuellen Stand und spielt den Snapshot der Zielversion ein.
  */
 export async function switchVersion(actor, targetId, { updateTokens = false, keepLook = false } = {}) {
-  // updateTokens: true = alle Szenen, "scene" = nur die angezeigte Szene, false = Tokens belassen
-  // keepLook: Porträt und Prototyp-Token bleiben, wie sie gerade sind; das Aussehen der Zielversion
+  // updateTokens: true = alle Szenen, "scene" = nur die angezeigte Szene, Array von Token-UUIDs = genau diese,
+  //               false = Tokens belassen
+  // keepLook: Name, Porträt und Prototyp-Token bleiben, wie sie gerade sind; das Aussehen der Zielversion
   //           wird vorgemerkt und lässt sich später mit applyLook() anwenden.
   if (!can("switch", actor)) return void ui.notifications.warn(t("NoPermission"));
+  // Ist das Aussehen einer höheren Rolle vorbehalten, bleibt es für alle anderen immer stehen.
+  if (lookReserved(actor)) {
+    updateTokens = false;
+    keepLook = true;
+  }
   return withLock(actor, async () => {
     await ensureState(actor);
     if (!getState(actor).versions[targetId]) return false;
@@ -308,8 +315,11 @@ export async function switchVersion(actor, targetId, { updateTokens = false, kee
     const out = captureOwnSnapshot(actor, state.versions[fromId]);
     applySync(state.sync, out.system, snap.system);
     let look = null;
-    if (keepLook && !updateTokens && (snap.img !== shown.img || !sameData(snap.prototypeToken, shown.prototypeToken))) {
-      look = { img: snap.img, prototypeToken: snap.prototypeToken, shown: { img: shown.img, prototypeToken: shown.prototypeToken } };
+    if (Array.isArray(updateTokens) && !updateTokens.length) updateTokens = false;
+    if (keepLook && !updateTokens && (snap.name !== shown.name || snap.img !== shown.img || !sameData(snap.prototypeToken, shown.prototypeToken))) {
+      const shownFrom = state.versions[fromId].look?.shownFrom ?? fromId;
+      look = { name: snap.name, img: snap.img, prototypeToken: snap.prototypeToken, shownFrom, shown: { name: shown.name, img: shown.img, prototypeToken: shown.prototypeToken } };
+      snap.name = shown.name;
       snap.img = shown.img;
       snap.prototypeToken = foundry.utils.deepClone(shown.prototypeToken);
     }
@@ -359,25 +369,29 @@ export async function switchVersion(actor, targetId, { updateTokens = false, kee
       return false;
     }
 
-    if (updateTokens) await updatePlacedTokens(actor, { currentSceneOnly: updateTokens === "scene" });
+    if (updateTokens) await updatePlacedTokens(actor, tokenScope(updateTokens));
     ui.notifications.info(t("Switched", { name: actor.name, label: target.label }));
     return true;
   });
 }
 
+const tokenScope = (updateTokens) => ({ currentSceneOnly: updateTokens === "scene", only: Array.isArray(updateTokens) ? updateTokens : null });
+
 /**
  * Verknüpfte, bereits platzierte Tokens des Actors.
  * @param {Actor} actor
- * @param {{currentSceneOnly?: boolean}} [options]  Nur Tokens der gerade angezeigten Szene
+ * @param {{currentSceneOnly?: boolean, only?: string[]|null}} [options]  Nur Tokens der gerade angezeigten
+ *   Szene bzw. nur die Tokens mit diesen UUIDs
  */
-export function getLinkedTokens(actor, { currentSceneOnly = false } = {}) {
+export function getLinkedTokens(actor, { currentSceneOnly = false, only = null } = {}) {
   try {
     const sceneId = currentSceneOnly ? (canvas?.scene?.id ?? null) : null;
     if (currentSceneOnly && !sceneId) return [];
     return actor
       .getDependentTokens({ linked: true })
       .filter((tk) => tk.id && tk.parent && tk.actorLink && tk.canUserModify(game.user, "update"))
-      .filter((tk) => !currentSceneOnly || tk.parent.id === sceneId);
+      .filter((tk) => !currentSceneOnly || tk.parent.id === sceneId)
+      .filter((tk) => !only || only.includes(tk.uuid));
   } catch (err) {
     return [];
   }
@@ -387,11 +401,11 @@ export function getLinkedTokens(actor, { currentSceneOnly = false } = {}) {
  * Überträgt das Prototyp-Token der aktiven Version auf die platzierten, verknüpften Tokens –
  * auf allen Szenen oder nur auf der gerade angezeigten.
  */
-export async function updatePlacedTokens(actor, { currentSceneOnly = false } = {}) {
+export async function updatePlacedTokens(actor, { currentSceneOnly = false, only = null } = {}) {
   const proto = actor.prototypeToken.toObject();
   for (const key of ["actorLink", "randomImg", "appendNumber", "prependAdjective", "flags", "delta", "x", "y", "elevation", "rotation", "hidden", "sort"]) delete proto[key];
   const byScene = new Map();
-  for (const token of getLinkedTokens(actor, { currentSceneOnly })) {
+  for (const token of getLinkedTokens(actor, { currentSceneOnly, only })) {
     if (!token.parent) continue;
     if (!byScene.has(token.parent)) byScene.set(token.parent, []);
     byScene.get(token.parent).push({ _id: token.id, ...foundry.utils.deepClone(proto) });
@@ -411,6 +425,42 @@ export function hasPendingLook(actor) {
   return !!state.versions[state.activeId]?.look;
 }
 
+/**
+ * Aussehen der aktiven Version: ob noch ein fremdes gezeigt wird, von welcher Version es stammt und
+ * welches Token-Bild eigentlich zur aktiven Version gehört.
+ */
+export function lookInfo(actor) {
+  const state = getState(actor);
+  const look = state.versions[state.activeId]?.look ?? null;
+  return {
+    pending: !!look,
+    fromLabel: look ? (state.versions[look.shownFrom]?.label ?? null) : null,
+    ownTokenSrc: (look?.prototypeToken ?? actor.prototypeToken)?.texture?.src ?? null
+  };
+}
+
+/** Platzierte, verknüpfte Tokens, die ein anderes Bild zeigen als das gerade gültige Prototyp-Token. */
+export function getStaleTokens(actor) {
+  const src = actor.prototypeToken?.texture?.src;
+  if (!src || actor.prototypeToken.randomImg) return [];
+  return getLinkedTokens(actor).filter((tk) => tk.texture?.src !== src);
+}
+
+/**
+ * Ob das Aussehen für den aktuellen Nutzer gesperrt ist: Einstellung "Aussehen wechselt mit" steht auf
+ * "nur wer es darf" und der Nutzer darf keinen der beiden Token-Knöpfe sehen.
+ */
+export function lookReserved(actor) {
+  return game.settings.get(MODULE_ID, "lookMode") === "role" && !canChangeLook(actor);
+}
+
+/** Sucht eine Version anhand ihrer Bezeichnung (ohne Beachtung von Groß-/Kleinschreibung). */
+export function findVersionByLabel(actor, label) {
+  const wanted = String(label ?? "").trim().toLowerCase();
+  if (!wanted) return null;
+  return Object.values(getState(actor).versions).find((v) => String(v.label).trim().toLowerCase() === wanted) ?? null;
+}
+
 /** Wer das Aussehen ändern darf: alle, die mindestens einen der beiden Token-Knöpfe sehen. */
 export function canChangeLook(actor) {
   if (!actor?.isOwner) return false;
@@ -418,10 +468,11 @@ export function canChangeLook(actor) {
 }
 
 /**
- * Wendet das vorgemerkte Aussehen der aktiven Version an (Porträt und Prototyp-Token) und
+ * Wendet das vorgemerkte Aussehen der aktiven Version an (Name, Porträt und Prototyp-Token) und
  * aktualisiert auf Wunsch die platzierten Tokens.
  * @param {Actor} actor
- * @param {{updateTokens?: boolean|"scene"}} [options]
+ * @param {{updateTokens?: boolean|"scene"|string[]}} [options]  true = alle Szenen, "scene" = nur die
+ *   angezeigte, Array von Token-UUIDs = genau diese
  */
 export async function applyLook(actor, { updateTokens = true } = {}) {
   if (!canChangeLook(actor)) return void ui.notifications.warn(t("NoPermission"));
@@ -431,9 +482,9 @@ export async function applyLook(actor, { updateTokens = true } = {}) {
     if (!state.persisted || !version) return false;
     if (version.look) {
       const own = captureOwnSnapshot(actor, version);
-      await actor.update({ img: own.img, prototypeToken: own.prototypeToken, [`flags.${MODULE_ID}.versions.${version.id}.look`]: null });
+      await actor.update({ name: own.name, img: own.img, prototypeToken: own.prototypeToken, [`flags.${MODULE_ID}.versions.${version.id}.look`]: null });
     }
-    if (updateTokens) await updatePlacedTokens(actor, { currentSceneOnly: updateTokens === "scene" });
+    if (Array.isArray(updateTokens) ? updateTokens.length : updateTokens) await updatePlacedTokens(actor, tokenScope(updateTokens));
     ui.notifications.info(t("LookApplied", { name: actor.name, label: version.label }));
     return true;
   });
