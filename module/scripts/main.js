@@ -24,6 +24,8 @@ Hooks.once("init", () => {
   roleSetting("roleCreate", CONST.USER_ROLES.GAMEMASTER);
   roleSetting("roleSwitch", CONST.USER_ROLES.PLAYER);
   roleSetting("roleDelete", CONST.USER_ROLES.GAMEMASTER);
+  roleSetting("roleTokenAll", CONST.USER_ROLES.GAMEMASTER);
+  roleSetting("roleTokenScene", CONST.USER_ROLES.GAMEMASTER);
 
   game.settings.register(MODULE_ID, "tokenUpdate", {
     name: "DHV.Settings.tokenUpdate.Name",

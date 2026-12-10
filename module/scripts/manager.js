@@ -117,7 +117,7 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!data) return;
     let updateTokens = false;
     if (data.activate) {
-      const choice = await VersionManager.#askTokens(actor);
+      const choice = await VersionManager.#askTokens(actor, { confirmPlain: false });
       if (choice === null) data.activate = false;
       else updateTokens = choice;
     }
@@ -127,7 +127,8 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onSwitch(event, target) {
     const actor = this.actor;
-    const updateTokens = await VersionManager.#askTokens(actor);
+    const label = V.getState(actor).versions[target.dataset.versionId]?.label ?? "";
+    const updateTokens = await VersionManager.#askTokens(actor, { label });
     if (updateTokens === null) return;
     await V.switchVersion(actor, target.dataset.versionId, { updateTokens });
     this.render();
@@ -135,9 +136,14 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /**
    * Klärt je nach Einstellung, ob platzierte Tokens mit aktualisiert werden.
+   * Welche Knöpfe jemand sieht, regeln die Einstellungen roleTokenAll und roleTokenScene. Wer keinen
+   * der beiden sehen darf, bekommt statt der Token-Frage nur "Wechseln" und "Abbrechen".
+   * @param {Actor} actor
+   * @param {{label?: string, confirmPlain?: boolean}} [options]  confirmPlain: false überspringt die
+   *   reine Wechsel-Bestätigung (z. B. wenn "Sofort aktivieren" schon angehakt wurde)
    * @returns {Promise<boolean|"scene"|null>} true = alle Szenen, "scene" = nur die angezeigte, null = Abbruch
    */
-  static async #askTokens(actor) {
+  static async #askTokens(actor, { label = "", confirmPlain = true } = {}) {
     const mode = game.settings.get(MODULE_ID, "tokenUpdate");
     if (mode === "never") return false;
     const count = V.getLinkedTokens(actor).length;
@@ -145,12 +151,30 @@ export class VersionManager extends HandlebarsApplicationMixin(ApplicationV2) {
     if (mode === "always") return true;
     const here = V.getLinkedTokens(actor, { currentSceneOnly: true }).length;
     if (mode === "scene") return here ? "scene" : false;
-    const sceneButton = here ? [{ action: "scene", label: t("TokenAskScene"), icon: "fa-solid fa-map" }] : [];
+    const mayAll = game.user.role >= game.settings.get(MODULE_ID, "roleTokenAll");
+    const mayScene = game.user.role >= game.settings.get(MODULE_ID, "roleTokenScene");
+    const allButton = mayAll ? [{ action: "yes", label: t("TokenAskYes"), icon: "fa-solid fa-check", default: true }] : [];
+    const sceneButton = mayScene && here ? [{ action: "scene", label: t("TokenAskScene"), icon: "fa-solid fa-map", default: !mayAll }] : [];
+
+    if (!allButton.length && !sceneButton.length) {
+      if (!confirmPlain) return false;
+      const plain = await DialogV2.wait({
+        window: { title: t("SwitchAskTitle"), icon: "fa-solid fa-right-left" },
+        content: `<p>${t("SwitchAskText", { name: esc(actor.name), label: esc(label) })}</p>`,
+        buttons: [
+          { action: "switch", label: t("SwitchAskYes"), icon: "fa-solid fa-right-left", default: true },
+          { action: "cancel", label: t("Cancel") }
+        ],
+        rejectClose: false
+      });
+      return plain === "switch" ? false : null;
+    }
+
     const choice = await DialogV2.wait({
       window: { title: t("TokenAskTitle"), icon: "fa-solid fa-circle-user" },
       content: `<p>${t("TokenAskText", { count, here })}</p>`,
       buttons: [
-        { action: "yes", label: t("TokenAskYes"), icon: "fa-solid fa-check", default: true },
+        ...allButton,
         ...sceneButton,
         { action: "no", label: t("TokenAskNo"), icon: "fa-solid fa-xmark" },
         { action: "cancel", label: t("Cancel") }

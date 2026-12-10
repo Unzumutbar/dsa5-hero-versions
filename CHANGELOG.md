@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 – 2026-12-10
+
+- **Rollen für die Token-Knöpfe**: Zwei neue Einstellungen legen fest, ab welcher Rolle jemand beim Versionswechsel
+  die Knöpfe „Alle Szenen“ und „Nur diese Szene“ sieht (Standard jeweils: Spielleiter).
+- **Schlichte Abfrage für alle anderen**: Wer keinen der beiden Knöpfe sehen darf, bekommt statt der Token-Frage nur
+  „Wechseln“ und „Abbrechen“; die Tokens bleiben dann unverändert.
+
+Hinweis zum Update: Spieler sahen bisher beide Token-Knöpfe. Soll das so bleiben, die beiden Einstellungen auf
+„Spieler (Besitzer)“ stellen.
+
 ## 0.3.0 – 2026-12-09
 
 - **Tokens nur in der angezeigten Szene aktualisieren**: Die Abfrage beim Versionswechsel bietet neben „Alle Szenen“

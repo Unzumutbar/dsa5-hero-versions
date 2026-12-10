@@ -61,6 +61,9 @@
     "PropagateNothing": "No new advances to pass on.",
     "PropagateDuplicate": "Already present and therefore not added again: {list}. The AP were paid twice in the later version – please correct manually.",
     "TokenAskScene": "This scene only",
+    "SwitchAskTitle": "Switch version",
+    "SwitchAskText": "Switch {name} to version \"{label}\"?",
+    "SwitchAskYes": "Switch",
     "Settings": {
       "roleCreate": {
         "Name": "Create and edit versions",
@@ -73,6 +76,14 @@
       "roleDelete": {
         "Name": "Delete versions",
         "Hint": "Minimum role to delete versions."
+      },
+      "roleTokenAll": {
+        "Name": "Token prompt: \"All scenes\" button",
+        "Hint": "Minimum role that sees the \"All scenes\" button when switching versions. Users who may see neither this nor \"This scene only\" just get \"Switch\" and \"Cancel\"; tokens then stay unchanged."
+      },
+      "roleTokenScene": {
+        "Name": "Token prompt: \"This scene only\" button",
+        "Hint": "Minimum role that sees the \"This scene only\" button when switching versions."
       },
       "tokenUpdate": {
         "Name": "Placed tokens on switch",

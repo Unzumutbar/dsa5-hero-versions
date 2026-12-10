@@ -61,6 +61,9 @@
     "PropagateNothing": "Keine neuen Steigerungen zum Weitergeben.",
     "PropagateDuplicate": "Schon vorhanden und daher nicht erneut hinzugefügt: {list}. Die AP dafür wurden in der späteren Version doppelt gezahlt – bitte von Hand korrigieren.",
     "TokenAskScene": "Nur diese Szene",
+    "SwitchAskTitle": "Version wechseln",
+    "SwitchAskText": "{name} zur Version „{label}“ wechseln?",
+    "SwitchAskYes": "Wechseln",
     "Settings": {
       "roleCreate": {
         "Name": "Versionen anlegen und bearbeiten",
@@ -73,6 +76,14 @@
       "roleDelete": {
         "Name": "Versionen löschen",
         "Hint": "Mindestrolle, um Versionen zu löschen."
+      },
+      "roleTokenAll": {
+        "Name": "Token-Abfrage: Knopf „Alle Szenen“",
+        "Hint": "Mindestrolle, die beim Versionswechsel den Knopf „Alle Szenen“ sieht. Wer weder diesen noch „Nur diese Szene“ sehen darf, bekommt nur „Wechseln“ und „Abbrechen“; die Tokens bleiben dann unverändert."
+      },
+      "roleTokenScene": {
+        "Name": "Token-Abfrage: Knopf „Nur diese Szene“",
+        "Hint": "Mindestrolle, die beim Versionswechsel den Knopf „Nur diese Szene“ sieht."
       },
       "tokenUpdate": {
         "Name": "Platzierte Tokens beim Wechsel",

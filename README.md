@@ -76,7 +76,13 @@ Das Modul steht für Helden, NSCs und Kreaturen der Welt zur Verfügung, nicht f
 | Versionen anlegen und bearbeiten | Spielleiter | Mindestrolle für Anlegen, Umbenennen, Herausziehen und Stammdaten |
 | Version wechseln | Spieler (Besitzer) | Mindestrolle für das Umschalten |
 | Versionen löschen | Spielleiter | Mindestrolle für das Löschen |
+| Token-Abfrage: Knopf „Alle Szenen“ | Spielleiter | Mindestrolle, die diesen Knopf sieht |
+| Token-Abfrage: Knopf „Nur diese Szene“ | Spielleiter | Mindestrolle, die diesen Knopf sieht |
 | Platzierte Tokens beim Wechsel | Jedes Mal fragen | Fragen, immer in allen Szenen, immer nur in der angezeigten Szene oder nie |
+
+Wer beim Wechsel keinen der beiden Token-Knöpfe sehen darf, bekommt nur „Wechseln“ und „Abbrechen“; die Tokens
+bleiben dann unverändert. Die Stufen „Immer …“ der Einstellung „Platzierte Tokens beim Wechsel“ gelten unabhängig von
+der Rolle, weil dabei niemand gefragt wird.
 
 Besitzrecht am Actor ist immer nötig. Die Rollen regeln die Bedienung im Modul; sie sind keine Zugriffssperre auf
 Datenebene.
